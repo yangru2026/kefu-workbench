@@ -4268,7 +4268,7 @@ async function loadStaffInfo() {
       throw new Error('数据服务未就绪（库未加载完成）');
     }
     const query = () => supabase.from('profiles')
-      .select('id,name,real_name,phone,hire_date,position,group_name,overtime,compensatory_leave,status,left_at,role')
+      .select('id,name,real_name,phone,hire_date,position,group_name,overtime,compensatory_leave,status,left_at,role,store_accounts')
       .order('group_name', { ascending: true })
       .order('name', { ascending: true });
 
@@ -4414,6 +4414,8 @@ function renderStaffTable() {
   tbody.innerHTML = staffInfoFiltered.map(s => {
     const off = isOffboarded(s);
     let ops = '';
+    // 2026-11-30 恢复账号本入口：新版客服信息表原来漏了这个按钮，导致「记录账号密码的地方」消失
+    ops += '<button class="btn-sm outline" onclick="openAcctsModal(\'' + s.id + '\',\'' + escHtml(s.name || '') + '\')" title="账号本（各店铺账号密码）">📒 账号本</button>';
     if (editable && !off) ops += '<button class="btn-sm outline" onclick="openStaffDetail(\'' + s.id + '\')" title="编辑资料">✏️ 编辑</button>';
     if (isAdmin && !off) ops += '<button class="btn-sm outline" onclick="offboardStaff(\'' + s.id + '\')" title="清退：移出列表" style="color:#EF4444;">🗑 清退</button>';
     if (isAdmin && off) {
@@ -4443,6 +4445,8 @@ function renderStaffTable() {
 }
 
 // 区二：加班调休表（与档案表同一份过滤结果，联动搜索/组别）
+/* 账号本函数 openAcctsModal/saveAccts/copyAccts/closeAcctsModal 见页面末尾的 IIFE，
+   必须放在 app.js 之后覆盖旧实现（旧实现读已失效的 allStaffData）。 */
 function renderOTTable() {
   const tbody = document.getElementById('ot-tbody');
   if (!tbody) return;
@@ -19342,6 +19346,69 @@ function exportVOCSummaryTXT() {
     document.head.appendChild(s);
   }
   tryLoad();
+})();
+</script>
+
+<!-- 账号本覆盖（2026-11-30）：app.js 里有同名 4 函数且读已失效的 allStaffData，
+     必须在 app.js 之后重新定义到 window 上，才能覆盖；用 IIFE 局部变量避免 let acctsUserId 重复声明。 -->
+<script>
+(function () {
+  var uid = null;
+  function rows() {
+    return (typeof staffInfoAllData !== 'undefined' && staffInfoAllData && staffInfoAllData.length)
+      ? staffInfoAllData : (typeof staffInfoData !== 'undefined' && staffInfoData) || [];
+  }
+  function findRow() {
+    var list = rows();
+    for (var i = 0; i < list.length; i++) { if (list[i] && list[i].id === uid) return list[i]; }
+    return null;
+  }
+  window.openAcctsModal = function (userId, nickname) {
+    uid = userId;
+    var s = findRow();
+    var title = document.getElementById('accts-title');
+    var ta = document.getElementById('accts-textarea');
+    if (title) title.textContent = '📒 ' + (nickname || (s && s.name) || '客服') + ' - 账号本';
+    if (ta) ta.value = (s && s.store_accounts) || '';
+    var ov = document.getElementById('accts-overlay'), md = document.getElementById('accts-modal');
+    if (ov) ov.classList.add('show');
+    if (md) md.classList.add('show');
+    setTimeout(function () { if (ta) ta.focus(); }, 150);
+  };
+  window.closeAcctsModal = function () {
+    var ov = document.getElementById('accts-overlay'), md = document.getElementById('accts-modal');
+    if (ov) ov.classList.remove('show');
+    if (md) md.classList.remove('show');
+    uid = null;
+  };
+  window.saveAccts = async function () {
+    if (!uid) { if (window.showToast) window.showToast('请先打开账号本'); return; }
+    var ta = document.getElementById('accts-textarea');
+    var content = ta ? ta.value : '';
+    if (typeof supabase === 'undefined' || !supabase) { if (window.showToast) window.showToast('数据服务未就绪'); return; }
+    var r = await supabase.from('profiles').update({ store_accounts: content || null }).eq('id', uid);
+    if (r.error) { if (window.showToast) window.showToast('保存失败：' + r.error.message); return; }
+    [ (typeof staffInfoData !== 'undefined' ? staffInfoData : null),
+      (typeof staffInfoAllData !== 'undefined' ? staffInfoAllData : null) ].forEach(function (arr) {
+      (arr || []).forEach(function (x) { if (x && x.id === uid) x.store_accounts = content; });
+    });
+    if (window.showToast) window.showToast('✅ 账号本已保存');
+  };
+  window.copyAccts = function () {
+    var ta = document.getElementById('accts-textarea');
+    var content = ta ? ta.value : '';
+    if (!content.trim()) { if (window.showToast) window.showToast('内容为空'); return; }
+    var done = function () { if (window.showToast) window.showToast('✅ 已复制到剪贴板'); };
+    var fail = function () { if (window.showToast) window.showToast('复制失败，请手动长按选择复制'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(content).then(done).catch(fail);
+    else {
+      try {
+        var t = document.createElement('textarea'); t.value = content; t.style.position = 'fixed'; t.style.opacity = '0';
+        document.body.appendChild(t); t.select(); var ok = document.execCommand('copy'); document.body.removeChild(t);
+        ok ? done() : fail();
+      } catch (e) { fail(); }
+    }
+  };
 })();
 </script>
 </body>
