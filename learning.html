@@ -125,6 +125,13 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
     <h3>学习路径（按顺序解锁）</h3>
     <div id="steps"></div>
     <div class="tip">💡 每一节要走完「<b>签收 → 学后总结 → 场景过关</b>」才算完成：签收后先用自己的话总结本节要点，再模拟客户来问、自己打字回复（没有选项、<b>不能粘贴、每题限时 3 分钟</b>），答对 2 道即过关。三节全过后参加<b>🏁 结业考核</b>：连答 5 题答对 4 题，培训结业。</div>
+    <div id="freeBox" style="display:none;margin-top:12px;padding:11px 12px;background:#fff;border:1px dashed #a7f3d0;border-radius:10px">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12.5px;color:#065f46;font-weight:600">
+        <input type="checkbox" id="freeToggle" style="width:16px;height:16px;accent-color:#10b981">
+        🔓 自由浏览（主管专用）
+      </label>
+      <div style="font-size:11.5px;color:#94a3b8;margin-top:4px">开启后所有节直接解锁，签收/总结/答题全部可跳过，只用于自己看材料。客服端不受影响。</div>
+    </div>
   </aside>
   <main class="content" id="content"></main>
 </div>
@@ -149,7 +156,10 @@ function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show');
 const READ_MIN = { '0':180, '1':300, '2':240 };
 var __secEnterAt = {};
 
-let sb=null, uid=null, uname='', drills=[], myRecords=[], panes={}, curSec='0';
+let sb=null, uid=null, uname='', urole='', drills=[], myRecords=[], panes={}, curSec='0';
+/* 自由浏览模式（仅主管可见开关）：所有节直接解锁、签收免倒计时、总结/答题可跳过，纯浏览材料 */
+let freeMode = false;
+try { freeMode = localStorage.getItem('learning_free')==='1'; } catch(e){}
 
 try { sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); }
 catch(e){ console.error('supabase 未加载', e); }
@@ -159,8 +169,9 @@ async function checkAuth(){
   const { data:{ session } } = await sb.auth.getSession();
   if(!session){ $('maskDesc').textContent='请先在工作台登录后再打开本页'; return false; }
   uid = session.user.id;
-  const { data:p } = await sb.from('profiles').select('name,real_name').eq('id', uid).maybeSingle();
+  const { data:p } = await sb.from('profiles').select('name,real_name,role').eq('id', uid).maybeSingle();
   uname = (p && (p.name || p.real_name)) || '新人';
+  urole = (p && p.role) || '';
   return true;
 }
 
@@ -207,6 +218,7 @@ function examPool(){
   return own.length>=5 ? own : drills.filter(d => d.type==='chat');
 }
 function isUnlocked(sec){
+  if(freeMode) return true;
   const idx = SECTIONS.findIndex(s => s.k===String(sec));
   if(idx<=0) return true;
   return secDone(SECTIONS[idx-1].k);
@@ -234,8 +246,8 @@ function render(){
   if(window.__readTick){ clearInterval(window.__readTick); window.__readTick=null; }
   // 左侧路径：三节 + 结业考核
   const grad = isGraduated();
-  const examCls = grad ? 'done' : (allDone() ? '' : 'locked');
-  const examFlag = grad ? '✅' : (allDone() ? '▶️' : '🔒');
+  const examCls = grad ? 'done' : ((allDone() || freeMode) ? '' : 'locked');
+  const examFlag = grad ? '✅' : ((allDone() || freeMode) ? '▶️' : '🔒');
   $('steps').innerHTML = SECTIONS.map((s,i)=>{
     const st = secStatus(s.k);
     const done = secDone(s.k) ? '✅' : (st.cls==='locked' ? '🔒' : '▶️');
@@ -252,7 +264,7 @@ function render(){
     el.onclick = function(){
       const sec = el.getAttribute('data-sec');
       if(sec==='exam'){
-        if(!allDone()){ toast('三节全部过关后才能参加结业考核'); return; }
+        if(!allDone() && !freeMode){ toast('三节全部过关后才能参加结业考核'); return; }
         if(String(curSec)!=='exam'){ curSec='exam'; render(); }
         return;
       }
@@ -261,6 +273,21 @@ function render(){
       curSec = sec; render();
     };
   });
+  // 主管自由浏览开关
+  const fb = $('freeBox');
+  if(fb){
+    fb.style.display = urole==='admin' ? 'block' : 'none';
+    const ft = $('freeToggle');
+    if(ft){
+      ft.checked = freeMode;
+      ft.onchange = function(){
+        freeMode = ft.checked;
+        try { localStorage.setItem('learning_free', freeMode?'1':'0'); } catch(e){}
+        toast(freeMode ? '已开启自由浏览：所有节解锁，答题可跳过' : '已关闭自由浏览');
+        render();
+      };
+    }
+  }
   const doneCnt = SECTIONS.filter(s=>secDone(s.k)).length;
   const chip = $('progressChip');
   chip.textContent = grad ? '🎓 已结业' : '进度 '+doneCnt+'/3';
@@ -291,17 +318,17 @@ function render(){
 
   const NEED_READ = READ_MIN[s.k] || 180;
   const readSec = __secEnterAt[s.k] ? Math.round((Date.now()-__secEnterAt[s.k])/1000) : 0;
-  const canSign = signed || readSec >= NEED_READ;
+  const canSign = signed || readSec >= NEED_READ || freeMode;
   h += '<div class="actions"><h3>✅ 本节学习任务</h3><div class="ahint">读完材料签收后，先用你自己的话总结这节学了什么，然后模拟客户来问、打字回复；系统按话术要点判分。答对 '+NEED+' 道即过关，答错可以看标准话术再练。<b>没有选择题，背不下来就写不出来。</b></div>'
     + '<div class="act-row">'
     + '<button class="btn '+(signed||canSign?(signed?'btn-ghost':'btn-primary'):'btn-ghost')+'" id="bSign" '+((signed||!canSign)?'disabled':'')+'>'+(signed?'✓ 已签收':(canSign?'我已学完，签收':'📖 阅读中…认真读完材料才能签收'))+'</button>'
     + '<span class="act-state">'+(signed?'已签收':(canSign?'第一步：读完材料后签收':'已阅读 '+readSec+'/'+NEED_READ+' 秒，读完才能签收'))+'</span></div>'
     + '<div class="act-row" style="margin-top:12px">'
-    + '<button class="btn '+(summarized?'btn-ghost':(signed?'btn-primary':'btn-ghost'))+'" id="bSummary" '+((!signed&&!summarized)?'disabled':'')+'>'+(summarized?'✓ 学后总结已提交':'📝 写学后总结')+'</button>'
-    + '<span class="act-state">'+(summarized?'总结已提交（主管可在看板查看）':(signed?'第二步：用自己的话总结本节要点':'需先签收'))+'</span></div>'
+    + '<button class="btn '+(summarized?'btn-ghost':(signed||freeMode?'btn-primary':'btn-ghost'))+'" id="bSummary" '+((!signed&&!summarized&&!freeMode)?'disabled':'')+'>'+(summarized?'✓ 学后总结已提交':'📝 写学后总结')+'</button>'
+    + '<span class="act-state">'+(summarized?'总结已提交（主管可在看板查看）':((signed||freeMode)?'第二步：用自己的话总结本节要点（自由浏览可跳过）':'需先签收'))+'</span></div>'
     + '<div class="act-row" style="margin-top:12px">'
-    + '<button class="btn '+(quizPass?'btn-ghost':(signed&&summarized?'btn-primary':'btn-ghost'))+'" id="bChat">💬 '+(quizPass?'再练一题':'开始场景过关')+'</button>'
-    + '<span class="act-state">'+(quizPass?'已过关（可继续练）':(signed&&summarized?'第三步：模拟客户，打字作答 · '+passCnt+'/'+NEED+' 道':(signed?'需先写学后总结':'需先签收')))+'</span></div>'
+    + '<button class="btn '+(quizPass?'btn-ghost':((signed&&summarized)||freeMode?'btn-primary':'btn-ghost'))+'" id="bChat">💬 '+(quizPass?'再练一题':'开始场景过关')+'</button>'
+    + '<span class="act-state">'+(quizPass?'已过关（可继续练）':((signed&&summarized)||freeMode)?'第三步：模拟客户，打字作答 · '+passCnt+'/'+NEED+' 道'+(freeMode?'（自由浏览可跳过）':''):(signed?'需先写学后总结':'需先签收'))+'</span></div>'
     + '</div>';
   $('content').innerHTML = h;
 
@@ -332,12 +359,12 @@ function render(){
     }
   };
   $('bSummary').onclick = ()=>{
-    if(!signed){ toast('请先签收再写总结'); return; }
+    if(!signed && !freeMode){ toast('请先签收再写总结'); return; }
     openSummaryModal(s.k, ()=>render());
   };
   $('bChat').onclick = ()=>{
-    if(!signed){ toast('请先签收再作答'); return; }
-    if(!hasSummary(s.k)){ toast('先写学后总结，再开始场景过关'); return; }
+    if(!signed && !freeMode){ toast('请先签收再作答'); return; }
+    if(!hasSummary(s.k) && !freeMode){ toast('先写学后总结，再开始场景过关'); return; }
     openChatModal(s.k, ()=>render());
   };
 }
