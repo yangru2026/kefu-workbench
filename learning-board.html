@@ -219,6 +219,9 @@ window.showDetail = function(uid, name){
     if(r.action==='chat' && r.payload){
       const red = r.payload.redline && r.payload.redline.length;
       extra = '（要点 '+((r.payload.hit||[]).length)+'/' + ((r.payload.hit||[]).length+(r.payload.miss||[]).length) + '）'
+        + (r.payload.elapsed!=null ? '　用时 '+r.payload.elapsed+'s' : '')
+        + (r.payload.timeout ? ' <span class="chip warn">超时</span>' : '')
+        + (r.payload.paste ? ' <span class="chip warn">粘贴'+r.payload.paste+'次</span>' : '')
         + (red ? ' <span class="chip red">踩红线</span>' : '');
     }
     h += '<div class="ev">'+fmtTime(r.created_at)+'　'+esc(secName)+'　'
