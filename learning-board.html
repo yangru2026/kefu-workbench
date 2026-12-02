@@ -175,14 +175,18 @@ function render(){
   const list = staff.filter(p => !gf || p.group_name===gf);
   // 统计
   const withRec = new Set(allRecords.map(r=>r.user_id));
+  const isGrad = p => SECTIONS.every(s => recsOf(p.id,s.k,'sign').length && passedCount(p,s.k) >= 2)
+    && allRecords.some(r => r.user_id===p.id && r.action==='exam' && r.passed);
   const doneStaff = list.filter(p => SECTIONS.every(s => {
     return recsOf(p.id,s.k,'sign').length && passedCount(p,s.k) >= 2;
   })).length;
+  const gradStaff = list.filter(isGrad).length;
   const redStaff = list.filter(p => allRecords.some(r => r.user_id===p.id && r.payload && r.payload.redline && r.payload.redline.length)).length;
   $('stats').innerHTML =
       '<div class="stat"><div class="n">'+list.length+'</div><div class="l">在册客服</div></div>'
     + '<div class="stat"><div class="n">'+withRec.size+'</div><div class="l">有学习记录</div></div>'
     + '<div class="stat"><div class="n">'+doneStaff+'</div><div class="l">全部完成</div></div>'
+    + '<div class="stat"><div class="n" style="color:#065f46">'+gradStaff+'</div><div class="l">🎓 已结业</div></div>'
     + '<div class="stat"><div class="n" style="color:#e05252">'+redStaff+'</div><div class="l">踩过红线</div></div>';
 
   let rows='';
@@ -197,8 +201,9 @@ function render(){
     if(sf && sf!==status) return;
     const bar = '<div style="display:flex;align-items:center;gap:6px"><div style="flex:1;background:#eef2f1;border-radius:6px;height:8px;min-width:60px"><div style="width:'+pct+'%;background:'+(pct===100?'#10b981':'#f59e0b')+';height:8px;border-radius:6px"></div></div><span style="font-size:12px;color:#64748b">'+pct+'%</span></div>';
     const anom = red ? '<span class="chip red">踩红线</span>' : (done<3 && recsOf(p.id,'0','sign').length ? '<span class="chip warn">有卡点</span>' : '');
+    const gradChip = isGrad(p) ? '<span class="chip ok">🎓</span>' : '';
     rows += '<tr style="cursor:pointer" onclick="showDetail(\''+p.id+'\',\''+esc(p.name||p.real_name||'')+'\')">'
-      + '<td><b>'+esc(p.real_name||p.name||'')+'</b></td>'
+      + '<td><b>'+esc(p.real_name||p.name||'')+'</b>'+gradChip+'</td>'
       + '<td>'+esc(p.group_name||'—')+'</td>'
       + cells + '<td>'+bar+'</td><td>'+(anom||'—')+'</td></tr>';
   });
@@ -213,12 +218,16 @@ window.showDetail = function(uid, name){
   let h = '<h3>📋 '+esc(name)+' 的学习明细</h3>';
   if(!recs.length) h += '<div class="ev">还没有学习记录。</div>';
   recs.forEach(r=>{
-    const secName = (SECTIONS.find(s=>s.k===String(r.section_key))||{}).name || r.section_key;
+    const secName = (SECTIONS.find(s=>s.k===String(r.section_key))||{}).name || (String(r.section_key)==='exam' ? '结业考核' : r.section_key);
     let extra='';
     if(r.action==='quiz' && r.payload) extra = '（答对 '+esc(r.payload.right)+'/'+esc(r.payload.total)+'）';
     if(r.action==='sign' && r.payload && r.payload.readSeconds!=null)
       extra = '（阅读用时 '+r.payload.readSeconds+'s）'+(r.payload.readSeconds<60?' <span class="chip warn">疑似未读</span>':'');
-    if(r.action==='chat' && r.payload){
+    if(r.action==='summary' && r.payload && r.payload.summary)
+      extra = '<div style="margin-top:4px;color:#475569">总结：'+esc(r.payload.summary).slice(0,160)+'</div>';
+    if(r.action==='exam' && r.payload)
+      extra = '（成绩 '+esc(r.payload.passCnt)+'/'+esc(r.payload.total||5)+'）'+(r.score!=null?'　'+esc(r.score)+' 分':'');
+    if(r.action==='chat' || r.action==='exam_q'){
       const red = r.payload.redline && r.payload.redline.length;
       extra = '（要点 '+((r.payload.hit||[]).length)+'/' + ((r.payload.hit||[]).length+(r.payload.miss||[]).length) + '）'
         + (r.payload.elapsed!=null ? '　用时 '+r.payload.elapsed+'s' : '')
@@ -227,7 +236,7 @@ window.showDetail = function(uid, name){
         + (red ? ' <span class="chip red">踩红线</span>' : '');
     }
     h += '<div class="ev">'+fmtTime(r.created_at)+'　'+esc(secName)+'　'
-      + ({sign:'签收',quiz:'过关抽题(旧)',chat:'场景过关'}[r.action]||r.action)+'　'
+      + ({sign:'签收',quiz:'过关抽题(旧)',chat:'场景过关',summary:'学后总结',exam:'🏁 结业考核',exam_q:'考核答题'}[r.action]||r.action)+'　'
       + (r.passed?'<span class="chip ok">通过</span>':'<span class="chip warn">未过</span>')
       + extra + (r.payload&&r.payload.reply?'<div style="margin-top:4px;color:#64748b">回复：'+esc(r.payload.reply).slice(0,120)+'</div>':'')+'</div>';
   });
