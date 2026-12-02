@@ -124,7 +124,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
   <aside class="path">
     <h3>学习路径（按顺序解锁）</h3>
     <div id="steps"></div>
-    <div class="tip">💡 每一节要走完「签收 → 场景过关」才算完成：模拟客户来问，你自己打字回复（没有选项可猜），答对 2 道即过关。前一节完成，下一节自动解锁。答错可看标准话术再练。</div>
+    <div class="tip">💡 每一节要走完「签收 → 场景过关」才算完成：模拟客户来问，你自己打字回复（没有选项、<b>不能粘贴、每题限时 3 分钟</b>），答对 2 道即过关。前一节完成，下一节自动解锁。答错可看标准话术再练。</div>
   </aside>
   <main class="content" id="content"></main>
 </div>
@@ -295,44 +295,66 @@ function renderGrad(){
   });
 }
 
-/* 实战对练弹窗（开放作答，无选择题） */
+/* 实战对练弹窗（开放作答，无选择题；限时 3 分钟，禁粘贴） */
+const CHAT_TIME_LIMIT = 180; // 秒
 function openChatModal(section, onPass){
   const pool = drills.filter(d => d.type==='chat' && String(d.section_key)===String(section));
   if(!pool.length){ toast('本节对练还没准备好'); return; }
   const d = pool[Math.floor(Math.random()*pool.length)];
   const mask = document.createElement('div'); mask.className='ls-mask';
   const passedNow = recsOf(section,'chat').filter(r=>r.passed).length;
-  let html = '<div class="ls-modal"><button class="ls-x" data-x>×</button><h3>💬 场景过关（'+passedNow+'/2）</h3>'
-    + '<div class="ls-tip">模拟客户来问，<b>没有选项，自己打字回复</b>。系统按话术要点命中率判分，答对 2 道过关；答错可看标准话术再练。</div>'
+  let html = '<div class="ls-modal"><button class="ls-x" data-x>×</button><h3>💬 场景过关（'+passedNow+'/2）'
+    + '　<span id="chatTimer" style="float:right;font-size:15px;color:#059669;font-variant-numeric:tabular-nums">⏱ '+CHAT_TIME_LIMIT+'s</span></h3>'
+    + '<div class="ls-tip">模拟客户来问，<b>没有选项、不能粘贴，限时 '+CHAT_TIME_LIMIT/60+' 分钟自己打字回复</b>（真实接待不会给你时间慢慢翻资料）。按要点命中率判分，答对 2 道过关；答错可看标准话术再练。</div>'
     + '<div style="font-size:12px;color:#9ca3af">场景：'+esc(d.stem)+'</div>'
     + '<div class="ls-customer">🧑 客户：'+esc(d.customer||'')+'</div>'
-    + '<textarea class="ls-textarea" id="chatReply" placeholder="输入你打算发给客户的话…"></textarea>'
+    + '<textarea class="ls-textarea" id="chatReply" placeholder="输入你打算发给客户的话…（禁止粘贴，请自己打字）"></textarea>'
     + '<div style="margin-top:14px;text-align:right"><button class="btn btn-primary" id="chatSend">提交回复</button></div>'
     + '<div id="chatFb"></div></div>';
   mask.innerHTML=html; document.body.appendChild(mask);
-  const close=()=>mask.remove();
-  mask.querySelector('[data-x]').onclick=close;
-  mask.onclick=e=>{ if(e.target===mask) close(); };
-  mask.querySelector('#chatSend').onclick=async ()=>{
+
+  /* ---- 限时 + 禁粘贴 + 耗时记录 ---- */
+  const t0 = Date.now();
+  let left = CHAT_TIME_LIMIT, timer = null, done = false, pasteTries = 0;
+  const stopTimer = ()=>{ if(timer){ clearInterval(timer); timer=null; } };
+  timer = setInterval(()=>{
+    left--;
+    const tEl = mask.querySelector('#chatTimer');
+    if(tEl){ tEl.textContent = '⏱ '+left+'s'; if(left<=30) tEl.style.color='#dc2626'; }
+    if(left<=0){ stopTimer(); doSubmit(); }   // 超时自动提交
+  }, 1000);
+
+  const ta = mask.querySelector('#chatReply');
+  ta.addEventListener('paste', e=>{ e.preventDefault(); pasteTries++; toast('场景过关不允许粘贴，请自己打字'); });
+
+  async function doSubmit(){
+    if(done) return;
+    done = true; stopTimer();
     const reply=(mask.querySelector('#chatReply').value||'').trim();
-    if(!reply){ toast('先写回复再提交'); return; }
+    const elapsed = Math.round((Date.now()-t0)/1000);
+    const timeout = left<=0;
+    if(!reply && !timeout){ toast('先写回复再提交'); done=false; return; }
     const points=d.points||[];
     const hit=points.filter(p=>reply.indexOf(p)>=0);
     const ratio=points.length?hit.length/points.length:0;
     const RED=['定制散光','散光定制','定制轴位','散光我们可以定制','定制散光镜片','散光片','轴位'];
     const redHit=RED.filter(b=>reply.indexOf(b)>=0);
-    const pass=ratio>=0.6 && redHit.length===0;
+    const pass=ratio>=0.6 && redHit.length===0 && reply.length>0;
     const miss=points.filter(p=>hit.indexOf(p)<0);
     let out='<div class="ls-fb '+(pass?'right':'wrong')+'">'
       +(pass?'✅ 判定：合格':'❌ 判定：需改进')+'　要点命中 '+hit.length+'/'+points.length
+      + '　用时 '+elapsed+'s'+(timeout?' ⏰ 已超时自动提交':'')
+      +(pasteTries?'　⚠️ 尝试粘贴 '+pasteTries+' 次':'')
       +(miss.length?'<br>漏掉的话术要点：'+esc(miss.join('、')):'')+'</div>';
+    if(timeout) out+='<div class="ls-redline" style="background:#fffbeb;border-color:#fde68a;color:#92400e">⏰ 超时提交：真实客户等不了这么久。先读材料记住要点，再开始答题会更快。</div>';
     if(redHit.length) out+='<div class="ls-redline">🚫 踩红线：你的回复里出现了「'+esc(redHit.join('、'))
       +'」。公司没有散光定制业务，绝对不能这样承诺。务必改成：在售均为普通款、建议咨询验光师、不承诺矫正散光效果。</div>';
     out+='<div class="ls-std"><b>📖 标准话术（对照学习）</b>'+esc(d.standard||'')+'</div>'
       +(d.explain?'<div style="margin-top:10px;font-size:12.5px;color:#6b7280">💡 '+esc(d.explain)+'</div>':'');
     const fb=mask.querySelector('#chatFb'); fb.innerHTML=out;
-    await writeRecord('chat', section, { drill_id:d.id, stem:d.stem, customer:d.customer, reply, hit, miss, redline:redHit }, pass, Math.round(ratio*100));
-    // 完成对练立刻刷新主区：第1节走完后第2节即时解锁
+    await writeRecord('chat', section, { drill_id:d.id, stem:d.stem, customer:d.customer, reply, hit, miss, redline:redHit,
+      elapsed, timeout, paste:pasteTries }, pass, Math.round(ratio*100));
+    // 过关立刻刷新主区：本节走完后下一节即时解锁
     if(pass && onPass) onPass();
     mask.querySelector('#chatSend').disabled=true;
     const nowPass = recsOf(section,'chat').filter(r=>r.passed).length;
@@ -342,9 +364,13 @@ function openChatModal(section, onPass){
     fb.appendChild(tip);
     const again=document.createElement('button');
     again.className='btn btn-ghost'; again.textContent='再练一题'; again.style.marginTop='12px';
-    again.onclick=()=>{ close(); if(pass&&onPass) onPass(); openChatModal(section,onPass); };
+    again.onclick=()=>{ mask.remove(); if(pass&&onPass) onPass(); openChatModal(section,onPass); };
     fb.appendChild(again);
-  };
+  }
+  mask.querySelector('#chatSend').onclick = ()=>doSubmit();
+  const close=()=>{ stopTimer(); mask.remove(); };
+  mask.querySelector('[data-x]').onclick=close;
+  mask.onclick=e=>{ if(e.target===mask) close(); };
 }
 
 (async function(){
