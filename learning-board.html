@@ -216,6 +216,8 @@ window.showDetail = function(uid, name){
     const secName = (SECTIONS.find(s=>s.k===String(r.section_key))||{}).name || r.section_key;
     let extra='';
     if(r.action==='quiz' && r.payload) extra = '（答对 '+esc(r.payload.right)+'/'+esc(r.payload.total)+'）';
+    if(r.action==='sign' && r.payload && r.payload.readSeconds!=null)
+      extra = '（阅读用时 '+r.payload.readSeconds+'s）'+(r.payload.readSeconds<60?' <span class="chip warn">疑似未读</span>':'');
     if(r.action==='chat' && r.payload){
       const red = r.payload.redline && r.payload.redline.length;
       extra = '（要点 '+((r.payload.hit||[]).length)+'/' + ((r.payload.hit||[]).length+(r.payload.miss||[]).length) + '）'
