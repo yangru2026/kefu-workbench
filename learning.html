@@ -344,6 +344,8 @@ function openQuizModal(section, onPass){
     });
     const pass = right===picked.length;
     await writeRecord('quiz', section, { picked:picked.map(q=>({id:q.id,stem:q.stem,correct:q.answer})), right, total:picked.length }, pass, right);
+    // 过关后立刻刷新主区状态：用户点 × 关闭也能开下一环节，不依赖点「完成」
+    if(pass && onPass) onPass();
     const sub = mask.querySelector('#qSubmit'); sub.disabled=true;
     let tail = document.createElement('div');
     tail.style.cssText='margin-top:12px;text-align:right';
@@ -392,6 +394,8 @@ function openChatModal(section, onPass){
       +(d.explain?'<div style="margin-top:10px;font-size:12.5px;color:#6b7280">💡 '+esc(d.explain)+'</div>':'');
     const fb=mask.querySelector('#chatFb'); fb.innerHTML=out;
     await writeRecord('chat', section, { drill_id:d.id, stem:d.stem, customer:d.customer, reply, hit, miss, redline:redHit }, pass, Math.round(ratio*100));
+    // 完成对练立刻刷新主区：第1节走完后第2节即时解锁
+    if(pass && onPass) onPass();
     mask.querySelector('#chatSend').disabled=true;
     const again=document.createElement('button');
     again.className='btn btn-ghost'; again.textContent='再练一题'; again.style.marginTop='12px';
