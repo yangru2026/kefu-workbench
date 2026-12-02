@@ -2301,25 +2301,15 @@ body {
     </div>
   </div>
 
-  <!-- ===== 登录/注册 ===== -->
+  <!-- ===== 登录（管理员创建模式：不开放自助注册） ===== -->
   <div class="page" id="page-login">
-    <div class="page-header"><h1>🔐 登录 / 注册</h1><p>使用手机号和密码登录工作台</p></div>
+    <div class="page-header"><h1>🔐 登录工作台</h1><p>使用手机号和密码登录 · 账号由管理员统一创建，请联系主管开通</p></div>
     <div class="login-box">
-      <div class="login-tabs">
-        <button class="login-tab active" onclick="switchLoginTab('login')">登录</button>
-        <button class="login-tab" onclick="switchLoginTab('register')">注册</button>
-      </div>
       <div id="login-form">
         <div class="form-row"><label>手机号</label><input type="tel" id="login-phone" placeholder="请输入 11 位手机号，不是姓名" maxlength="11"></div>
         <div class="form-row"><label>密码</label><input type="password" id="login-password" placeholder="请输入密码"></div>
         <button class="login-btn" onclick="doLogin()">登 录</button>
-      </div>
-      <div id="register-form" style="display:none;">
-        <div class="form-row"><label>姓名</label><input type="text" id="reg-name" placeholder="请输入真实姓名"></div>
-        <div class="form-row"><label>手机号</label><input type="tel" id="reg-phone" placeholder="请输入手机号" maxlength="11"></div>
-        <div class="form-row"><label>密码</label><input type="password" id="reg-password" placeholder="至少6位密码"></div>
-        <div class="form-row"><label>确认密码</label><input type="password" id="reg-password2" placeholder="再次输入密码"></div>
-        <button class="login-btn" onclick="doRegister()">注 册</button>
+        <div style="margin-top:14px;font-size:12.5px;color:var(--text-secondary);text-align:center;">还没有账号？账号由管理员在「成员管理 → 新建账号」里创建，新同事请联系主管开通</div>
       </div>
     </div>
   </div>
@@ -3076,7 +3066,10 @@ body {
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
         <h3 style="margin:0;">团队成员列表</h3>
-        <button class="btn-sm primary" onclick="openInviteModal()">＋ 邀请新成员</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-sm primary" onclick="openCreateUserModal()">➕ 新建账号</button>
+          <button class="btn-sm outline" onclick="openInviteModal()">＋ 邀请新成员</button>
+        </div>
       </div>
       <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center;">
         <select id="member-role-filter" onchange="renderMembers()" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;background:var(--card-bg);color:var(--text);">
@@ -3111,6 +3104,41 @@ body {
       </div>
       <div id="invites-list" style="display:flex;flex-direction:column;gap:12px;"></div>
       <div id="invites-empty" style="text-align:center;padding:20px;color:var(--text-secondary);">暂无邀请记录</div>
+    </div>
+  </div>
+
+  <!-- ===== 新建账号弹窗（管理员创建模式） ===== -->
+  <div class="modal-overlay" id="create-user-modal" onclick="closeModal('create-user-modal')">
+    <div class="modal-box" style="max-width:480px;" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h3>➕ 新建工作台账号</h3>
+        <button class="modal-close" onclick="closeModal('create-user-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row"><label>姓名 / 花名 *</label><input type="text" id="cu-name" placeholder="如：小南"></div>
+        <div class="form-row"><label>手机号 *（登录用，11 位）</label><input type="tel" id="cu-phone" maxlength="11" placeholder="登录手机号"></div>
+        <div class="form-row"><label>初始密码 *（至少 6 位，创建后告诉本人）</label><input type="text" id="cu-password" placeholder="至少 6 位"></div>
+        <div class="form-row"><label>角色</label>
+          <select id="cu-role" style="padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit;background:var(--card-bg);color:var(--text);">
+            <option value="staff">客服</option>
+            <option value="leader">组长</option>
+            <option value="admin">管理员</option>
+          </select>
+        </div>
+        <div class="form-row"><label>组别</label>
+          <select id="cu-group" style="padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit;background:var(--card-bg);color:var(--text);">
+            <option value="A组">A组</option>
+            <option value="B组">B组</option>
+            <option value="C组">C组</option>
+            <option value="极氧组">极氧组</option>
+            <option value="">不分组</option>
+          </select>
+        </div>
+        <div style="margin-top:16px;text-align:right;">
+          <button class="btn-sm primary" id="cu-submit" onclick="submitCreateUser()">确认创建</button>
+        </div>
+        <div style="margin-top:10px;font-size:12px;color:var(--text-secondary);">创建后把手机号 + 初始密码告诉本人，即可直接登录工作台。</div>
+      </div>
     </div>
   </div>
 
@@ -17730,6 +17758,48 @@ function subscribeProfiles() {
       })
       .subscribe();
   } catch (e) { console.warn('profiles 订阅失败', e); }
+}
+
+// ---------- 新建账号（管理员创建模式，2026-12-02） ----------
+function openCreateUserModal() {
+  if (!isFullAdmin()) { showToast('仅管理员可新建账号'); return; }
+  document.getElementById('cu-name').value = '';
+  document.getElementById('cu-phone').value = '';
+  document.getElementById('cu-password').value = '';
+  document.getElementById('cu-role').value = 'staff';
+  document.getElementById('cu-group').value = 'A组';
+  document.getElementById('create-user-modal').classList.add('show');
+}
+async function submitCreateUser() {
+  if (!isFullAdmin()) { showToast('仅管理员可新建账号'); return; }
+  var name = (document.getElementById('cu-name').value || '').trim();
+  var phone = (document.getElementById('cu-phone').value || '').trim();
+  var password = (document.getElementById('cu-password').value || '').trim();
+  var role = document.getElementById('cu-role').value;
+  var group = document.getElementById('cu-group').value;
+  if (!name) { showToast('姓名必填'); return; }
+  if (!/^1\d{10}$/.test(phone)) { showToast('手机号要 11 位数字'); return; }
+  if (password.length < 6) { showToast('密码至少 6 位'); return; }
+  var btn = document.getElementById('cu-submit');
+  btn.disabled = true; btn.textContent = '创建中…';
+  try {
+    var ses = await supabase.auth.getSession();
+    var tok = ses && ses.data && ses.data.session && ses.data.session.access_token;
+    var r = await fetch('/auth/v1/admin_create_user', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
+      body: JSON.stringify({ name: name, phone: phone, password: password, role: role, group_name: group })
+    });
+    var j = await r.json().catch(function () { return {}; });
+    if (r.ok && j.ok) {
+      showToast('✅ 账号已创建：' + name + '（' + phone + '）');
+      closeModal('create-user-modal');
+      loadMembers();
+    } else {
+      showToast('创建失败：' + (j.msg || j.message || ('HTTP ' + r.status)));
+    }
+  } catch (e) { console.error(e); showToast('创建失败，请重试'); }
+  btn.disabled = false; btn.textContent = '确认创建';
 }
 
 // ---------- 邀请新成员 ----------
