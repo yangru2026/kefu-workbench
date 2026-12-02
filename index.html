@@ -320,7 +320,7 @@ body {
 
 .page { display: none; padding: 32px 40px; }
 .page.active { display: block; }
-#page-qc.active, #page-gift.active, #page-diversion.active, #page-rules.active, #page-checklist.active, #page-price-quiz.active, #page-quiz-results.active, #page-learning-board.active, #page-huaming.active, #page-restock.active, #page-biz-contacts.active, #page-pdd-rules.active, #page-sopguide.active, #page-patterns.active { display: flex; height: 100vh; overflow: hidden; }
+#page-qc.active, #page-gift.active, #page-diversion.active, #page-rules.active, #page-checklist.active, #page-price-quiz.active, #page-quiz-results.active, #page-learning.active, #page-learning-board.active, #page-huaming.active, #page-restock.active, #page-biz-contacts.active, #page-pdd-rules.active, #page-sopguide.active, #page-patterns.active { display: flex; height: 100vh; overflow: hidden; }
 
 /* Header */
 .page-header { margin-bottom: 28px; }
@@ -2224,6 +2224,7 @@ body {
         <div class="nav-item" data-page="rules" title="平台规则"><span class="icon">📏</span><span>平台规则</span></div>
         <div class="nav-item" data-page="price-quiz" title="客服考试试卷（试卷一 / 试卷二）"><span class="icon">📝</span><span>客服考试</span></div>
         <div class="nav-item admin-only-nav" data-page="quiz-results" title="考核成绩（仅管理员，查看新客服交卷分数）" style="display:none;"><span class="icon">📝</span><span>考核成绩</span></div>
+        <div class="nav-item" data-page="learning" title="新人自学：按顺序学基础知识，逐节签收/抽题/实战对练"><span class="icon">📘</span><span>新人自学</span></div>
         <div class="nav-item admin-only-nav" data-page="learning-board" title="自学进度（仅管理员，查看新人逐节签收/抽题/实战对练进度）" style="display:none;"><span class="icon">📊</span><span>自学进度</span></div>
         <div class="nav-item" data-page="licenses" title="查验证明"><span class="icon">📜</span><span>查验证明</span></div>
       </div>
@@ -3880,6 +3881,11 @@ body {
   <!-- ===== 考核成绩（仅管理员） ===== -->
   <div class="page" id="page-quiz-results" style="padding:0;overflow:hidden;flex-direction:column;">
     <iframe id="quiz-results-iframe" src="about:blank" data-src="quiz-results.html?v=20261118a" style="flex:1;border:none;width:100%;"></iframe>
+  </div>
+
+  <!-- ===== 新人自学（所有客服可见，独立学习页，按顺序解锁） ===== -->
+  <div class="page" id="page-learning" style="padding:0;overflow:hidden;flex-direction:column;">
+    <iframe id="learning-iframe" src="about:blank" data-src="learning.html?v=20261202b" style="flex:1;border:none;width:100%;"></iframe>
   </div>
 
   <!-- ===== 自学进度看板（仅管理员，培训自学系统一期） ===== -->
@@ -5633,8 +5639,7 @@ function renderTrainingTopicPage(key) {
   // 编辑按钮：管理员可见
   const btn = document.querySelector('[data-tp-edit="' + key + '"]');
   if (btn) btn.style.display = isFullAdmin() ? '' : 'none';
-  // 培训自学系统一期：在学习专题页注入逐节签收/抽题/实战对练（未登录或非试点页自动跳过）
-  if (typeof window.injectLearningShell === 'function') window.injectLearningShell(key, body);
+  // 培训自学系统已改为独立学习页 learning.html，不再在培训正文下方注入学习壳
 }
 
 /* 页内小标签切换（内容 HTML 里 .tp-tab[data-tp-tab=n] ↔ .tp-pane[data-tp-pane=n]） */
@@ -12062,6 +12067,14 @@ function switchPage(page) {
       qrIframe.removeAttribute('data-src');
     }
   }
+  if (page === 'learning') {
+    // 新人自学（所有客服可见）：延迟加载 iframe（首次点击才加载）
+    const lIframe = document.getElementById('learning-iframe');
+    if (lIframe && lIframe.getAttribute('data-src') && lIframe.src !== lIframe.getAttribute('data-src')) {
+      lIframe.src = lIframe.getAttribute('data-src');
+      lIframe.removeAttribute('data-src');
+    }
+  }
   if (page === 'learning-board') {
     // 自学进度看板（仅管理员）：延迟加载 iframe（首次点击才加载）
     const lbIframe = document.getElementById('learning-board-iframe');
@@ -18250,7 +18263,6 @@ async function qcGateRpc(ids){
 <div id="daily-todo-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:99996;align-items:center;justify-content:center;"></div>
 
 <script src="app.js?v=20261106a"></script>
-<script src="learning-shell.js?v=20261202a"></script>
 
 <!-- Pattern Editor Modal -->
 <div class="modal-overlay" id="mod-pattern"undefined>
