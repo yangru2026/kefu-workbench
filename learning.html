@@ -145,6 +145,10 @@ const $ = id => document.getElementById(id);
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2200); }
 
+/* 每节最低阅读时长（秒）：阅读不够，签收按钮置灰。window.__secEnterAt 供测试拨快 */
+const READ_MIN = { '0':180, '1':300, '2':240 };
+var __secEnterAt = {};
+
 let sb=null, uid=null, uname='', drills=[], myRecords=[], panes={}, curSec='0';
 
 try { sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); }
@@ -217,6 +221,8 @@ function writeRecord(action, sec, payload, passed, score){
 }
 
 function render(){
+  // 每次重渲染先清掉上一轮的阅读计时 tick（按需重建），避免旧 tick 改写新按钮
+  if(window.__readTick){ clearInterval(window.__readTick); window.__readTick=null; }
   // 左侧路径
   $('steps').innerHTML = SECTIONS.map((s,i)=>{
     const st = secStatus(s.k);
@@ -230,6 +236,7 @@ function render(){
     el.onclick = function(){
       const sec = el.getAttribute('data-sec');
       if(!isUnlocked(sec)){ toast('请先完成上一节，才能解锁这一节'); return; }
+      if(String(curSec)!==String(sec)) __secEnterAt[sec] = Date.now();  // 阅读计时重新起算
       curSec = sec; render();
     };
   });
@@ -258,19 +265,41 @@ function render(){
   h += '<div class="reader"><div class="rtitle">📖 阅读材料（先认真读完，再签收）</div>'
     + (panes[s.k] || '<div style="color:#94a3b8;font-size:13px">材料暂时读取不到，请刷新重试。</div>') + '</div>';
 
+  const NEED_READ = READ_MIN[s.k] || 180;
+  const readSec = __secEnterAt[s.k] ? Math.round((Date.now()-__secEnterAt[s.k])/1000) : 0;
+  const canSign = signed || readSec >= NEED_READ;
   h += '<div class="actions"><h3>✅ 本节学习任务</h3><div class="ahint">读完材料签收后，模拟客户来问，你自己打字回复；系统按话术要点判分。答对 '+NEED+' 道即过关，答错可以看标准话术再练。<b>没有选择题，背不下来就写不出来。</b></div>'
     + '<div class="act-row">'
-    + '<button class="btn '+(signed?'btn-ghost':'btn-primary')+'" id="bSign" '+(signed?'disabled':'')+'>'+(signed?'✓ 已签收':'我已学完，签收')+'</button>'
-    + '<span class="act-state">'+(signed?'已签收':'第一步：读完材料后签收')+'</span></div>'
+    + '<button class="btn '+(signed||canSign?(signed?'btn-ghost':'btn-primary'):'btn-ghost')+'" id="bSign" '+((signed||!canSign)?'disabled':'')+'>'+(signed?'✓ 已签收':(canSign?'我已学完，签收':'📖 阅读中…认真读完材料才能签收'))+'</button>'
+    + '<span class="act-state">'+(signed?'已签收':(canSign?'第一步：读完材料后签收':'已阅读 '+readSec+'/'+NEED_READ+' 秒，读完才能签收'))+'</span></div>'
     + '<div class="act-row" style="margin-top:12px">'
     + '<button class="btn '+(quizPass?'btn-ghost':'btn-primary')+'" id="bChat">💬 '+(quizPass?'再练一题':'开始场景过关')+'</button>'
     + '<span class="act-state">'+(quizPass?'已过关（可继续练）':(signed?'第二步：模拟客户，打字作答 · '+passCnt+'/'+NEED+' 道':'需先签收'))+'</span></div>'
     + '</div>';
   $('content').innerHTML = h;
 
+  // 阅读计时 tick：未达标时每秒刷新按钮倒计时，达标自动解锁签收
+  if(!signed && !canSign){
+    if(window.__readTick) clearInterval(window.__readTick);
+    window.__readTick = setInterval(()=>{
+      const btn = document.getElementById('bSign');
+      if(!btn){ if(window.__readTick) clearInterval(window.__readTick); window.__readTick=null; return; }
+      const el2 = Math.round((Date.now()-(__secEnterAt[s.k]||Date.now()))/1000);
+      if(el2 >= NEED_READ){
+        if(window.__readTick) clearInterval(window.__readTick); window.__readTick=null;
+        btn.disabled=false; btn.className='btn btn-primary'; btn.textContent='我已学完，签收';
+        const st=document.querySelector('.act-state'); if(st) st.textContent='第一步：读完材料后签收';
+        return;
+      }
+      const leftR = NEED_READ - el2;
+      btn.textContent = '📖 阅读中…还差 ' + Math.floor(leftR/60) + ' 分 ' + (leftR%60) + ' 秒';
+    }, 1000);
+  }
+
   $('bSign').onclick = async ()=>{
     if(!signed){
-      const ok = await writeRecord('sign', s.k, { name:s.name }, true, null);
+      const readSeconds = Math.round((Date.now()-(__secEnterAt[s.k]||Date.now()))/1000);
+      const ok = await writeRecord('sign', s.k, { name:s.name, readSeconds }, true, null);
       if(!ok) return;
       toast('已签收，接下来模拟客户场景作答'); render();
     }
@@ -291,7 +320,7 @@ function renderGrad(){
     + '<h3 style="font-size:14px;color:#065f46;margin-bottom:10px">📋 想复习？</h3>'
     + '<div class="act-row">'+SECTIONS.map(s=>'<button class="btn btn-ghost" data-review="'+s.k+'">'+esc(s.name)+'</button>').join('')+'</div></div>';
   $('content').querySelectorAll('[data-review]').forEach(b=>{
-    b.onclick = function(){ curSec = b.getAttribute('data-review'); render(); };
+    b.onclick = function(){ const k=b.getAttribute('data-review'); if(String(curSec)!==String(k)) __secEnterAt[k]=Date.now(); curSec = k; render(); };
   });
 }
 
@@ -380,6 +409,7 @@ function openChatModal(section, onPass){
   // 默认定位到第一节未完成的
   const firstUndone = SECTIONS.find(s=>!secDone(s.k));
   if(firstUndone) curSec = firstUndone.k;
+  __secEnterAt[curSec] = Date.now();   // 阅读计时开始
   $('mask').style.display='none';
   $('layout').style.display='flex';
   render();
