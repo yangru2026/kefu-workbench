@@ -94,11 +94,6 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
 .ls-modal{background:#fff;border-radius:14px;max-width:580px;width:100%;max-height:88vh;overflow:auto;padding:24px 26px;box-shadow:0 20px 60px rgba(0,0,0,.25);}
 .ls-modal h3{margin:0 0 6px;font-size:18px;color:#065f46;}
 .ls-modal .ls-tip{font-size:13px;color:#6b7280;margin-bottom:16px;}
-.ls-q{margin:16px 0;padding:14px;border:1px solid #e5e7eb;border-radius:10px;}
-.ls-q-title{font-size:14px;font-weight:600;color:#111827;margin-bottom:10px;line-height:1.6;}
-.ls-opt{display:block;width:100%;text-align:left;padding:10px 12px;margin:6px 0;border:1px solid #e5e7eb;border-radius:8px;background:#fff;font-size:13px;color:#374151;cursor:pointer;font-family:inherit;line-height:1.55;}
-.ls-opt:hover{border-color:#10b981;background:#f0fdf4;}
-.ls-opt.sel{border-color:#10b981;background:#d1fae5;color:#065f46;}
 .ls-fb{margin-top:12px;padding:12px;border-radius:8px;font-size:13px;line-height:1.7;}
 .ls-fb.right{background:#d1fae5;color:#065f46;} .ls-fb.wrong{background:#fee2e2;color:#991b1b;}
 .ls-customer{margin:12px 0;padding:14px;background:#eff6ff;border-left:3px solid #3b82f6;border-radius:8px;font-size:14px;color:#1e3a5f;line-height:1.7;}
@@ -129,7 +124,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
   <aside class="path">
     <h3>学习路径（按顺序解锁）</h3>
     <div id="steps"></div>
-    <div class="tip">💡 每一节要走完「签收 → 过关抽题 → 实战对练」才算完成；前一节完成，下一节自动解锁。抽题没全对可以看讲解后重新抽。</div>
+    <div class="tip">💡 每一节要走完「签收 → 场景过关」才算完成：模拟客户来问，你自己打字回复（没有选项可猜），答对 2 道即过关。前一节完成，下一节自动解锁。答错可看标准话术再练。</div>
   </aside>
   <main class="content" id="content"></main>
 </div>
@@ -195,7 +190,8 @@ function parsePanes(html){
 
 function recsOf(sec, action){ return myRecords.filter(r => String(r.section_key)===String(sec) && r.action===action); }
 function secDone(sec){
-  return recsOf(sec,'sign').length>0 && recsOf(sec,'quiz').some(r=>r.passed) && recsOf(sec,'chat').length>0;
+  const passCnt = recsOf(sec,'chat').filter(r=>r.passed).length;
+  return recsOf(sec,'sign').length>0 && passCnt >= 2;
 }
 function isUnlocked(sec){
   const idx = SECTIONS.findIndex(s => s.k===String(sec));
@@ -248,30 +244,27 @@ function render(){
   if(!isUnlocked(s.k)){ renderLocked(); return; }
 
   const signed = recsOf(s.k,'sign').length>0;
-  const quizPass = recsOf(s.k,'quiz').some(r=>r.passed);
-  const chatDone = recsOf(s.k,'chat').length>0;
+  const passCnt = recsOf(s.k,'chat').filter(r=>r.passed).length;
+  const NEED = 2; // 每节答对 2 道开放场景题即过关
+  const quizPass = passCnt >= NEED;
   const node = (label, ok, cur) => '<span class="node '+(ok?'ok':(cur?'cur':''))+'">'+(ok?'✓':(cur?'●':'○'))+' '+label+'</span>';
   const idx = SECTIONS.findIndex(x=>x.k===s.k);
 
   let h = '<div class="sec-head"><h2>第 '+(idx+1)+' 节 · '+esc(s.name)+'</h2><p>'+esc(s.desc)+'</p>'
     + '<div class="flow">'+node('阅读材料', signed, !signed)+'<span class="arrow">→</span>'
     + node('签收', signed, !signed)+'<span class="arrow">→</span>'
-    + node('过关抽题', quizPass, signed&&!quizPass)+'<span class="arrow">→</span>'
-    + node('实战对练', chatDone, quizPass&&!chatDone)+'</div></div>';
+    + node('场景过关 '+Math.min(passCnt,NEED)+'/'+NEED, quizPass, signed&&!quizPass)+'</div></div>';
 
   h += '<div class="reader"><div class="rtitle">📖 阅读材料（先认真读完，再签收）</div>'
     + (panes[s.k] || '<div style="color:#94a3b8;font-size:13px">材料暂时读取不到，请刷新重试。</div>') + '</div>';
 
-  h += '<div class="actions"><h3>✅ 本节学习任务</h3><div class="ahint">按顺序完成：签收 → 抽题过关 → 实战对练，全部完成自动解锁下一节。</div>'
+  h += '<div class="actions"><h3>✅ 本节学习任务</h3><div class="ahint">读完材料签收后，模拟客户来问，你自己打字回复；系统按话术要点判分。答对 '+NEED+' 道即过关，答错可以看标准话术再练。<b>没有选择题，背不下来就写不出来。</b></div>'
     + '<div class="act-row">'
     + '<button class="btn '+(signed?'btn-ghost':'btn-primary')+'" id="bSign" '+(signed?'disabled':'')+'>'+(signed?'✓ 已签收':'我已学完，签收')+'</button>'
     + '<span class="act-state">'+(signed?'已签收':'第一步：读完材料后签收')+'</span></div>'
     + '<div class="act-row" style="margin-top:12px">'
-    + '<button class="btn '+(quizPass?'btn-ghost':'btn-primary')+'" id="bQuiz">🎯 '+(quizPass?'再抽一次':'过关抽题')+'</button>'
-    + '<span class="act-state">'+(quizPass?'已过关':(signed?'第二步：随机抽题，全对过关':'需先签收'))+'</span></div>'
-    + '<div class="act-row" style="margin-top:12px">'
-    + '<button class="btn '+(chatDone?'btn-ghost':'btn-primary')+'" id="bChat">💬 '+(chatDone?'再练一题':'实战对练')+'</button>'
-    + '<span class="act-state">'+(chatDone?'已练习':(quizPass?'第三步：模拟客户，按话术要点判分':'需先过关抽题'))+'</span></div>'
+    + '<button class="btn '+(quizPass?'btn-ghost':'btn-primary')+'" id="bChat">💬 '+(quizPass?'再练一题':'开始场景过关')+'</button>'
+    + '<span class="act-state">'+(quizPass?'已过关（可继续练）':(signed?'第二步：模拟客户，打字作答 · '+passCnt+'/'+NEED+' 道':'需先签收'))+'</span></div>'
     + '</div>';
   $('content').innerHTML = h;
 
@@ -279,21 +272,17 @@ function render(){
     if(!signed){
       const ok = await writeRecord('sign', s.k, { name:s.name }, true, null);
       if(!ok) return;
-      toast('已签收，接下来过关抽题'); render();
+      toast('已签收，接下来模拟客户场景作答'); render();
     }
   };
-  $('bQuiz').onclick = ()=>{
-    if(!signed){ toast('请先签收再抽题'); return; }
-    openQuizModal(s.k, ()=>render());
-  };
   $('bChat').onclick = ()=>{
-    if(!quizPass){ toast('请先过关抽题再来对练'); return; }
+    if(!signed){ toast('请先签收再作答'); return; }
     openChatModal(s.k, ()=>render());
   };
 }
 
 function renderLocked(){
-  $('content').innerHTML = '<div class="sec-head"><h2>🔒 这一节还没解锁</h2><p>请按学习路径，先完成上一节的签收、抽题和实战对练。</p></div>';
+  $('content').innerHTML = '<div class="sec-head"><h2>🔒 这一节还没解锁</h2><p>请按学习路径，先完成上一节的签收和场景过关。</p></div>';
 }
 function renderGrad(){
   $('content').innerHTML = '<div class="grad"><h2>🎉 三节全部完成！</h2>'
@@ -306,66 +295,15 @@ function renderGrad(){
   });
 }
 
-/* 抽题弹窗 */
-function openQuizModal(section, onPass){
-  const pool = drills.filter(d => d.type==='quiz' && String(d.section_key)===String(section));
-  if(!pool.length){ toast('本节抽题还没准备好'); return; }
-  const picked = pool.slice().sort(()=>Math.random()-0.5).slice(0,2);
-  const answers = {};
-  const mask = document.createElement('div'); mask.className='ls-mask';
-  let html = '<div class="ls-modal"><button class="ls-x" data-x>×</button><h3>🎯 过关抽题</h3>'
-    + '<div class="ls-tip">随机 '+picked.length+' 题，全部答对才算过关；答错可以看讲解后重新抽。</div>';
-  picked.forEach((q,qi)=>{
-    html += '<div class="ls-q"><div class="ls-q-title">'+(qi+1)+'. '+esc(q.stem)+'</div>';
-    (q.options||[]).forEach((o,oi)=>{ html += '<button class="ls-opt" data-q="'+qi+'" data-o="'+oi+'">'+String.fromCharCode(65+oi)+'. '+esc(o)+'</button>'; });
-    html += '<div class="ls-fb" id="qfb-'+qi+'" style="display:none"></div></div>';
-  });
-  html += '<div style="margin-top:16px;text-align:right"><button class="btn btn-primary" id="qSubmit" disabled>提交答案</button></div></div>';
-  mask.innerHTML = html; document.body.appendChild(mask);
-  const close = ()=>mask.remove();
-  mask.querySelector('[data-x]').onclick = close;
-  mask.onclick = e=>{ if(e.target===mask) close(); };
-  mask.querySelectorAll('.ls-opt').forEach(b=>{
-    b.onclick = ()=>{
-      const qi=b.getAttribute('data-q'), oi=+b.getAttribute('data-o');
-      answers[qi]=oi;
-      mask.querySelectorAll('.ls-opt[data-q="'+qi+'"]').forEach(x=>x.classList.remove('sel'));
-      b.classList.add('sel');
-      mask.querySelector('#qSubmit').disabled = !picked.every((_,k)=>answers[k]!=null);
-    };
-  });
-  mask.querySelector('#qSubmit').onclick = async ()=>{
-    let right=0;
-    picked.forEach((q,qi)=>{
-      const ok = answers[qi]===q.answer; if(ok) right++;
-      const fb = mask.querySelector('#qfb-'+qi);
-      fb.style.display='block'; fb.className='ls-fb '+(ok?'right':'wrong');
-      fb.innerHTML = (ok?'✅ 答对了':'❌ 正确答案：'+String.fromCharCode(65+q.answer))+(q.explain?'<br>'+esc(q.explain):'');
-    });
-    const pass = right===picked.length;
-    await writeRecord('quiz', section, { picked:picked.map(q=>({id:q.id,stem:q.stem,correct:q.answer})), right, total:picked.length }, pass, right);
-    // 过关后立刻刷新主区状态：用户点 × 关闭也能开下一环节，不依赖点「完成」
-    if(pass && onPass) onPass();
-    const sub = mask.querySelector('#qSubmit'); sub.disabled=true;
-    let tail = document.createElement('div');
-    tail.style.cssText='margin-top:12px;text-align:right';
-    tail.innerHTML = '<span style="font-size:13px;color:'+(pass?'#059669':'#b91c1c')+';margin-right:10px">'+(pass?'🎉 全对，过关！':'答错 '+(picked.length-right)+' 题，记牢讲解后重试。')+'</span>';
-    const again = document.createElement('button');
-    again.className='btn '+(pass?'btn-primary':'btn-ghost');
-    again.textContent = pass?'完成':'重新抽题';
-    again.onclick = ()=>{ close(); if(pass&&onPass) onPass(); else openQuizModal(section,onPass); };
-    tail.appendChild(again); sub.parentNode.appendChild(tail);
-  };
-}
-
-/* 实战对练弹窗 */
+/* 实战对练弹窗（开放作答，无选择题） */
 function openChatModal(section, onPass){
   const pool = drills.filter(d => d.type==='chat' && String(d.section_key)===String(section));
   if(!pool.length){ toast('本节对练还没准备好'); return; }
   const d = pool[Math.floor(Math.random()*pool.length)];
   const mask = document.createElement('div'); mask.className='ls-mask';
-  let html = '<div class="ls-modal"><button class="ls-x" data-x>×</button><h3>💬 实战对练</h3>'
-    + '<div class="ls-tip">模拟客户来问，你按平时对客的方式回复，系统按话术要点给分。</div>'
+  const passedNow = recsOf(section,'chat').filter(r=>r.passed).length;
+  let html = '<div class="ls-modal"><button class="ls-x" data-x>×</button><h3>💬 场景过关（'+passedNow+'/2）</h3>'
+    + '<div class="ls-tip">模拟客户来问，<b>没有选项，自己打字回复</b>。系统按话术要点命中率判分，答对 2 道过关；答错可看标准话术再练。</div>'
     + '<div style="font-size:12px;color:#9ca3af">场景：'+esc(d.stem)+'</div>'
     + '<div class="ls-customer">🧑 客户：'+esc(d.customer||'')+'</div>'
     + '<textarea class="ls-textarea" id="chatReply" placeholder="输入你打算发给客户的话…"></textarea>'
@@ -397,6 +335,11 @@ function openChatModal(section, onPass){
     // 完成对练立刻刷新主区：第1节走完后第2节即时解锁
     if(pass && onPass) onPass();
     mask.querySelector('#chatSend').disabled=true;
+    const nowPass = recsOf(section,'chat').filter(r=>r.passed).length;
+    const tip = document.createElement('div');
+    tip.style.cssText='margin-top:10px;font-size:13px;color:'+(nowPass>=2?'#059669':'#64748b');
+    tip.textContent = nowPass>=2 ? '🎉 本节已过关，可以继续练或关闭进入下一节。' : (pass?'👍 这题过了，再答对 '+(2-nowPass)+' 道就过关。':'看一遍标准话术，点下面再练一题。');
+    fb.appendChild(tip);
     const again=document.createElement('button');
     again.className='btn btn-ghost'; again.textContent='再练一题'; again.style.marginTop='12px';
     again.onclick=()=>{ close(); if(pass&&onPass) onPass(); openChatModal(section,onPass); };
