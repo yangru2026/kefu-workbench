@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>培训自学进度看板 · 客服工作台</title>
+<style>
+  :root{ --primary:#10b981; --primary-dark:#059669; --primary-light:rgba(16,185,129,.1);
+         --danger:#e05252; --warn:#c2660a; --text:#1e293b; --muted:#64748b; --border:#e2e8f0; --bg:#f7f9f8; }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+       background:var(--bg);color:var(--text);font-size:14px;line-height:1.6;}
+  .topbar{display:flex;align-items:center;gap:12px;padding:14px 20px;background:#fff;
+          border-bottom:1px solid var(--border);flex-wrap:wrap;position:sticky;top:0;z-index:10;}
+  .topbar h1{font-size:18px;font-weight:800;}
+  .topbar .sub{font-size:12.5px;color:var(--muted);}
+  .grow{flex:1;}
+  .badge{font-size:12px;font-weight:600;padding:4px 12px;border-radius:20px;}
+  .badge.admin{background:var(--primary-light);color:var(--primary-dark);}
+  .badge.lock{background:#f1f5f9;color:var(--muted);}
+  .btn{padding:8px 16px;border:none;border-radius:20px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;}
+  .btn-primary{background:var(--primary);color:#fff;}
+  .wrap{max-width:1200px;margin:0 auto;padding:18px 20px 60px;}
+  .mask{position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;}
+  .mask-card{background:#fff;border-radius:14px;padding:30px 34px;max-width:420px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.2);}
+  .mask-card h2{font-size:20px;margin-bottom:10px;}
+  .mask-card p{color:var(--muted);font-size:14px;}
+  .stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px;}
+  .stat{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px 20px;min-width:130px;}
+  .stat .n{font-size:26px;font-weight:800;color:var(--primary-dark);}
+  .stat .l{font-size:12px;color:var(--muted);margin-top:2px;}
+  .table-wrap{background:#fff;border:1px solid var(--border);border-radius:12px;overflow:auto;}
+  table{border-collapse:collapse;width:100%;font-size:13px;}
+  th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;}
+  th{background:#f8fafc;font-weight:700;color:#475569;position:sticky;top:0;}
+  tr:hover td{background:#fafcfb;}
+  .cell-ok{color:#059669;font-weight:700;}
+  .cell-no{color:#cbd5e1;}
+  .cell-warn{color:var(--warn);font-weight:700;}
+  .cell-red{color:var(--danger);font-weight:700;}
+  .chip{display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600;margin-left:4px;}
+  .chip.red{background:#fee2e2;color:#991b1b;}
+  .chip.warn{background:#fef3c7;color:#92400e;}
+  .chip.ok{background:#d1fae5;color:#065f46;}
+  .detail{background:#fff;border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin-top:16px;display:none;}
+  .detail h3{margin-bottom:8px;color:var(--primary-dark);}
+  .ev{font-size:12.5px;color:#475569;padding:8px 0;border-bottom:1px dashed var(--border);}
+  .toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:#1e293b;color:#fff;
+         padding:10px 20px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;z-index:10000;pointer-events:none;}
+  .toast.show{opacity:1;}
+  .filters{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap;}
+  select,input{padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1>📊 培训自学进度看板</h1>
+  <span class="sub">基础知识 · 逐节签收 / 过关抽题 / 实战对练</span>
+  <span class="grow"></span>
+  <span class="badge lock" id="roleBadge">加载中…</span>
+  <button class="btn btn-primary" id="refreshBtn" style="display:none">刷新</button>
+</div>
+
+<div class="mask" id="mask">
+  <div class="mask-card">
+    <h2 id="maskTitle">🔒 主管专用</h2>
+    <p id="maskDesc">正在检查权限…</p>
+  </div>
+</div>
+
+<div class="wrap" id="wrap" style="display:none">
+  <div class="stats" id="stats"></div>
+  <div class="filters">
+    <label>只看组别：<select id="grpFilter"><option value="">全部</option></select></label>
+    <label>状态：<select id="stFilter">
+      <option value="">全部</option>
+      <option value="done">已全部完成</option>
+      <option value="doing">进行中</option>
+      <option value="todo">未开始</option>
+      <option value="red">踩过红线</option>
+    </select></label>
+    <span class="sub" id="hint"></span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>客服</th><th>组别</th>
+        <th>①资质背书</th><th>②核心参数</th><th>③佩戴护理</th>
+        <th>完成进度</th><th>异常</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+  <div class="detail" id="detail"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="vendor/supabase.min.js?v=2"></script>
+<script>
+const SUPABASE_URL = 'https://114-55-96-76.sslip.io';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1waW14c2t2YmJxenZ3d2VoemVwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ4NTE4NDMsImV4cCI6MjExMDQyNzg0M30.-drPkW87wRvaaSpdojOPiBH5FupIWWrEenTFAWtQKx4';
+const PAGE_KEY = 'training-basic';
+const SECTIONS = [
+  { k: '0', name: '①资质背书' },
+  { k: '1', name: '②核心参数' },
+  { k: '2', name: '③佩戴护理' }
+];
+const $ = id => document.getElementById(id);
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function fmtTime(ts){ if(!ts)return ''; const d=new Date(ts),p=n=>String(n).padStart(2,'0'); return (d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes()); }
+function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2000); }
+
+let sb=null, isAdmin=false, allRecords=[], staff=[];
+try { sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); }
+catch(e){ console.error('supabase 未加载', e); }
+
+async function checkAuth(){
+  if(!sb){ $('maskDesc').textContent='数据组件未加载，请刷新重试'; return false; }
+  const { data:{ session } } = await sb.auth.getSession();
+  if(!session){ $('maskDesc').textContent='请先在工作台登录后再打开本页'; return false; }
+  let role = session.user.app_metadata && session.user.app_metadata.role;
+  const { data:p } = await sb.from('profiles').select('role').eq('id', session.user.id).maybeSingle();
+  if(p && p.role) role = p.role;
+  isAdmin = (role === 'admin');
+  if(!isAdmin){
+    $('roleBadge').className='badge lock'; $('roleBadge').textContent='🔒 无权限';
+    $('maskDesc').textContent='自学进度看板只有主管能看，你的账号（' + esc(role||'客服') + '）没有权限。';
+    return false;
+  }
+  $('roleBadge').className='badge admin'; $('roleBadge').textContent='👑 主管';
+  $('mask').style.display='none';
+  $('wrap').style.display='';
+  $('refreshBtn').style.display='';
+  return true;
+}
+
+async function loadData(){
+  const [rr, pp] = await Promise.all([
+    sb.from('learning_records').select('*').eq('page_key', PAGE_KEY).order('created_at', { ascending:true }),
+    sb.from('profiles').select('id,name,real_name,group_name,role,status').neq('role','admin')
+  ]);
+  if(rr.error){ toast('学习记录加载失败：'+rr.error.message); return; }
+  allRecords = rr.data || [];
+  staff = (pp.data || []).filter(p => p.status === 'active' || !p.status);
+  // 组别筛选项
+  const groups = Array.from(new Set(staff.map(p=>p.group_name).filter(Boolean))).sort();
+  const gf = $('grpFilter');
+  groups.forEach(g => { const o=document.createElement('option'); o.value=g; o.textContent=g; gf.appendChild(o); });
+  render();
+}
+
+function recsOf(uid, sec, action){ return allRecords.filter(r => r.user_id===uid && String(r.section_key)===sec && r.action===action); }
+
+function sectionCell(p, sec){
+  const signed = recsOf(p.id, sec, 'sign').length>0;
+  const quizPass = recsOf(p.id, sec, 'quiz').some(r=>r.passed);
+  const chat = recsOf(p.id, sec, 'chat');
+  const red = chat.some(r => r.payload && r.payload.redline && r.payload.redline.length);
+  const complete = signed && quizPass && chat.length>0;
+  let cls='cell-no', txt='—';
+  if(complete){ cls='cell-ok'; txt='✅ 完成'; }
+  else if(signed){ cls='cell-warn'; txt='🟡 已签收'; }
+  else if(allRecords.some(r=>r.user_id===p.id)){ cls='cell-no'; txt='未学'; }
+  let chip = '';
+  if(red) chip = '<span class="chip red">踩红线</span>';
+  else if(signed && !quizPass) chip = '<span class="chip warn">待过关</span>';
+  return '<td class="'+cls+'">'+txt+chip+'</td>';
+}
+
+function render(){
+  const gf=$('grpFilter').value, sf=$('stFilter').value;
+  const list = staff.filter(p => !gf || p.group_name===gf);
+  // 统计
+  const withRec = new Set(allRecords.map(r=>r.user_id));
+  const doneStaff = list.filter(p => SECTIONS.every(s => {
+    return recsOf(p.id,s.k,'sign').length && recsOf(p.id,s.k,'quiz').some(r=>r.passed) && recsOf(p.id,s.k,'chat').length;
+  })).length;
+  const redStaff = list.filter(p => allRecords.some(r => r.user_id===p.id && r.payload && r.payload.redline && r.payload.redline.length)).length;
+  $('stats').innerHTML =
+      '<div class="stat"><div class="n">'+list.length+'</div><div class="l">在册客服</div></div>'
+    + '<div class="stat"><div class="n">'+withRec.size+'</div><div class="l">有学习记录</div></div>'
+    + '<div class="stat"><div class="n">'+doneStaff+'</div><div class="l">全部完成</div></div>'
+    + '<div class="stat"><div class="n" style="color:#e05252">'+redStaff+'</div><div class="l">踩过红线</div></div>';
+
+  let rows='';
+  list.forEach(p=>{
+    const cells = SECTIONS.map(s=>sectionCell(p,s.k)).join('');
+    const done = SECTIONS.filter(s => recsOf(p.id,s.k,'sign').length && recsOf(p.id,s.k,'quiz').some(r=>r.passed) && recsOf(p.id,s.k,'chat').length).length;
+    const pct = Math.round(done/3*100);
+    const red = allRecords.some(r=>r.user_id===p.id && r.payload && r.payload.redline && r.payload.redline.length);
+    let status='todo';
+    if(done===3) status='done'; else if(done>0 || recsOf(p.id,'0','sign').length) status='doing';
+    if(red) status='red';
+    if(sf && sf!==status) return;
+    const bar = '<div style="display:flex;align-items:center;gap:6px"><div style="flex:1;background:#eef2f1;border-radius:6px;height:8px;min-width:60px"><div style="width:'+pct+'%;background:'+(pct===100?'#10b981':'#f59e0b')+';height:8px;border-radius:6px"></div></div><span style="font-size:12px;color:#64748b">'+pct+'%</span></div>';
+    const anom = red ? '<span class="chip red">踩红线</span>' : (done<3 && recsOf(p.id,'0','sign').length ? '<span class="chip warn">有卡点</span>' : '');
+    rows += '<tr style="cursor:pointer" onclick="showDetail(\''+p.id+'\',\''+esc(p.name||p.real_name||'')+'\')">'
+      + '<td><b>'+esc(p.real_name||p.name||'')+'</b></td>'
+      + '<td>'+esc(p.group_name||'—')+'</td>'
+      + cells + '<td>'+bar+'</td><td>'+(anom||'—')+'</td></tr>';
+  });
+  $('tbody').innerHTML = rows || '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:30px">没有符合条件的人</td></tr>';
+  $('hint').textContent = '共 '+list.length+' 人 · 点某一行看学习明细';
+}
+
+window.showDetail = function(uid, name){
+  const recs = allRecords.filter(r=>r.user_id===uid);
+  const d = $('detail');
+  d.style.display='block';
+  let h = '<h3>📋 '+esc(name)+' 的学习明细</h3>';
+  if(!recs.length) h += '<div class="ev">还没有学习记录。</div>';
+  recs.forEach(r=>{
+    const secName = (SECTIONS.find(s=>s.k===String(r.section_key))||{}).name || r.section_key;
+    let extra='';
+    if(r.action==='quiz' && r.payload) extra = '（答对 '+esc(r.payload.right)+'/'+esc(r.payload.total)+'）';
+    if(r.action==='chat' && r.payload){
+      const red = r.payload.redline && r.payload.redline.length;
+      extra = '（要点 '+((r.payload.hit||[]).length)+'/' + ((r.payload.hit||[]).length+(r.payload.miss||[]).length) + '）'
+        + (red ? ' <span class="chip red">踩红线</span>' : '');
+    }
+    h += '<div class="ev">'+fmtTime(r.created_at)+'　'+esc(secName)+'　'
+      + ({sign:'签收',quiz:'过关抽题',chat:'实战对练'}[r.action]||r.action)+'　'
+      + (r.passed?'<span class="chip ok">通过</span>':'<span class="chip warn">未过</span>')
+      + extra + (r.payload&&r.payload.reply?'<div style="margin-top:4px;color:#64748b">回复：'+esc(r.payload.reply).slice(0,120)+'</div>':'')+'</div>';
+  });
+  d.innerHTML = h;
+  d.scrollIntoView({ behavior:'smooth', block:'nearest' });
+};
+
+$('refreshBtn').onclick = ()=>{ loadData(); toast('已刷新'); };
+$('grpFilter').onchange = render;
+$('stFilter').onchange = render;
+
+(async function(){ if(await checkAuth()) await loadData(); })();
+</script>
+</body>
+</html>
