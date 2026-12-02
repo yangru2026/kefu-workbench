@@ -152,19 +152,21 @@ async function loadData(){
 
 function recsOf(uid, sec, action){ return allRecords.filter(r => r.user_id===uid && String(r.section_key)===sec && r.action===action); }
 
+function passedCount(p, sec){ return recsOf(p.id, sec, 'chat').filter(r=>r.passed).length; }
 function sectionCell(p, sec){
   const signed = recsOf(p.id, sec, 'sign').length>0;
-  const quizPass = recsOf(p.id, sec, 'quiz').some(r=>r.passed);
+  const passCnt = passedCount(p, sec);
+  const quizPass = passCnt >= 2;
   const chat = recsOf(p.id, sec, 'chat');
   const red = chat.some(r => r.payload && r.payload.redline && r.payload.redline.length);
-  const complete = signed && quizPass && chat.length>0;
+  const complete = signed && quizPass;
   let cls='cell-no', txt='—';
   if(complete){ cls='cell-ok'; txt='✅ 完成'; }
   else if(signed){ cls='cell-warn'; txt='🟡 已签收'; }
   else if(allRecords.some(r=>r.user_id===p.id)){ cls='cell-no'; txt='未学'; }
   let chip = '';
   if(red) chip = '<span class="chip red">踩红线</span>';
-  else if(signed && !quizPass) chip = '<span class="chip warn">待过关</span>';
+  else if(signed && !quizPass) chip = '<span class="chip warn">'+passCnt+'/2过关</span>';
   return '<td class="'+cls+'">'+txt+chip+'</td>';
 }
 
@@ -174,7 +176,7 @@ function render(){
   // 统计
   const withRec = new Set(allRecords.map(r=>r.user_id));
   const doneStaff = list.filter(p => SECTIONS.every(s => {
-    return recsOf(p.id,s.k,'sign').length && recsOf(p.id,s.k,'quiz').some(r=>r.passed) && recsOf(p.id,s.k,'chat').length;
+    return recsOf(p.id,s.k,'sign').length && passedCount(p,s.k) >= 2;
   })).length;
   const redStaff = list.filter(p => allRecords.some(r => r.user_id===p.id && r.payload && r.payload.redline && r.payload.redline.length)).length;
   $('stats').innerHTML =
@@ -186,7 +188,7 @@ function render(){
   let rows='';
   list.forEach(p=>{
     const cells = SECTIONS.map(s=>sectionCell(p,s.k)).join('');
-    const done = SECTIONS.filter(s => recsOf(p.id,s.k,'sign').length && recsOf(p.id,s.k,'quiz').some(r=>r.passed) && recsOf(p.id,s.k,'chat').length).length;
+    const done = SECTIONS.filter(s => recsOf(p.id,s.k,'sign').length && passedCount(p,s.k) >= 2).length;
     const pct = Math.round(done/3*100);
     const red = allRecords.some(r=>r.user_id===p.id && r.payload && r.payload.redline && r.payload.redline.length);
     let status='todo';
@@ -220,7 +222,7 @@ window.showDetail = function(uid, name){
         + (red ? ' <span class="chip red">踩红线</span>' : '');
     }
     h += '<div class="ev">'+fmtTime(r.created_at)+'　'+esc(secName)+'　'
-      + ({sign:'签收',quiz:'过关抽题',chat:'实战对练'}[r.action]||r.action)+'　'
+      + ({sign:'签收',quiz:'过关抽题(旧)',chat:'场景过关'}[r.action]||r.action)+'　'
       + (r.passed?'<span class="chip ok">通过</span>':'<span class="chip warn">未过</span>')
       + extra + (r.payload&&r.payload.reply?'<div style="margin-top:4px;color:#64748b">回复：'+esc(r.payload.reply).slice(0,120)+'</div>':'')+'</div>';
   });
