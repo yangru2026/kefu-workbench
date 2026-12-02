@@ -124,7 +124,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
   <aside class="path">
     <h3>学习路径（按顺序解锁）</h3>
     <div id="steps"></div>
-    <div class="tip">💡 每一节要走完「签收 → 场景过关」才算完成：模拟客户来问，你自己打字回复（没有选项、<b>不能粘贴、每题限时 3 分钟</b>），答对 2 道即过关。前一节完成，下一节自动解锁。答错可看标准话术再练。</div>
+    <div class="tip">💡 每一节要走完「<b>签收 → 学后总结 → 场景过关</b>」才算完成：签收后先用自己的话总结本节要点，再模拟客户来问、自己打字回复（没有选项、<b>不能粘贴、每题限时 3 分钟</b>），答对 2 道即过关。三节全过后参加<b>🏁 结业考核</b>：连答 5 题答对 4 题，培训结业。</div>
   </aside>
   <main class="content" id="content"></main>
 </div>
@@ -197,6 +197,15 @@ function secDone(sec){
   const passCnt = recsOf(sec,'chat').filter(r=>r.passed).length;
   return recsOf(sec,'sign').length>0 && passCnt >= 2;
 }
+function hasSummary(sec){ return recsOf(sec,'summary').length>0; }
+function allDone(){ return SECTIONS.every(s=>secDone(s.k)); }
+function isGraduated(){ return myRecords.some(r=>r.action==='exam' && r.passed); }
+function examTries(){ return myRecords.filter(r=>r.action==='exam'); }
+/* 结业考核题池：优先用 section_key='exam' 的专属考核题（茹姐提供后直接入库即可），没有则从全部场景题里抽 */
+function examPool(){
+  const own = drills.filter(d => d.type==='chat' && String(d.section_key)==='exam');
+  return own.length>=5 ? own : drills.filter(d => d.type==='chat');
+}
 function isUnlocked(sec){
   const idx = SECTIONS.findIndex(s => s.k===String(sec));
   if(idx<=0) return true;
@@ -223,7 +232,10 @@ function writeRecord(action, sec, payload, passed, score){
 function render(){
   // 每次重渲染先清掉上一轮的阅读计时 tick（按需重建），避免旧 tick 改写新按钮
   if(window.__readTick){ clearInterval(window.__readTick); window.__readTick=null; }
-  // 左侧路径
+  // 左侧路径：三节 + 结业考核
+  const grad = isGraduated();
+  const examCls = grad ? 'done' : (allDone() ? '' : 'locked');
+  const examFlag = grad ? '✅' : (allDone() ? '▶️' : '🔒');
   $('steps').innerHTML = SECTIONS.map((s,i)=>{
     const st = secStatus(s.k);
     const done = secDone(s.k) ? '✅' : (st.cls==='locked' ? '🔒' : '▶️');
@@ -231,10 +243,19 @@ function render(){
       + '<div class="num">'+(st.cls==='done'?'✓':(i+1))+'</div>'
       + '<div class="tt"><b>'+esc(s.name)+'</b><small>'+esc(s.desc)+'</small></div>'
       + '<span class="flag">'+done+'</span></div>';
-  }).join('');
+  }).join('')
+    + '<div class="step '+examCls+(String(curSec)==='exam'?' active':'')+'" data-sec="exam">'
+    + '<div class="num">'+(grad?'✓':'🏁')+'</div>'
+    + '<div class="tt"><b>结业考核</b><small>三节全学完后开考：连答 5 题答对 4 题，培训结业</small></div>'
+    + '<span class="flag">'+examFlag+'</span></div>';
   $('steps').querySelectorAll('.step').forEach(el=>{
     el.onclick = function(){
       const sec = el.getAttribute('data-sec');
+      if(sec==='exam'){
+        if(!allDone()){ toast('三节全部过关后才能参加结业考核'); return; }
+        if(String(curSec)!=='exam'){ curSec='exam'; render(); }
+        return;
+      }
       if(!isUnlocked(sec)){ toast('请先完成上一节，才能解锁这一节'); return; }
       if(String(curSec)!==String(sec)) __secEnterAt[sec] = Date.now();  // 阅读计时重新起算
       curSec = sec; render();
@@ -242,15 +263,17 @@ function render(){
   });
   const doneCnt = SECTIONS.filter(s=>secDone(s.k)).length;
   const chip = $('progressChip');
-  chip.textContent = '进度 '+doneCnt+'/3';
-  chip.className = 'chip '+(doneCnt===3?'ok':(doneCnt>0?'doing':'lock'));
+  chip.textContent = grad ? '🎓 已结业' : '进度 '+doneCnt+'/3';
+  chip.className = 'chip '+(grad?'ok':(doneCnt===3?'doing':(doneCnt>0?'doing':'lock')));
 
-  // 主区
+  // 主区：结业考核页
+  if(String(curSec)==='exam'){ renderExam(); return; }
   if(doneCnt===3){ renderGrad(); return; }
   const s = SECTIONS.find(x=>x.k===String(curSec)) || SECTIONS[0];
   if(!isUnlocked(s.k)){ renderLocked(); return; }
 
   const signed = recsOf(s.k,'sign').length>0;
+  const summarized = hasSummary(s.k);
   const passCnt = recsOf(s.k,'chat').filter(r=>r.passed).length;
   const NEED = 2; // 每节答对 2 道开放场景题即过关
   const quizPass = passCnt >= NEED;
@@ -260,7 +283,8 @@ function render(){
   let h = '<div class="sec-head"><h2>第 '+(idx+1)+' 节 · '+esc(s.name)+'</h2><p>'+esc(s.desc)+'</p>'
     + '<div class="flow">'+node('阅读材料', signed, !signed)+'<span class="arrow">→</span>'
     + node('签收', signed, !signed)+'<span class="arrow">→</span>'
-    + node('场景过关 '+Math.min(passCnt,NEED)+'/'+NEED, quizPass, signed&&!quizPass)+'</div></div>';
+    + node('学后总结', summarized, signed&&!summarized)+'<span class="arrow">→</span>'
+    + node('场景过关 '+Math.min(passCnt,NEED)+'/'+NEED, quizPass, signed&&summarized&&!quizPass)+'</div></div>';
 
   h += '<div class="reader"><div class="rtitle">📖 阅读材料（先认真读完，再签收）</div>'
     + (panes[s.k] || '<div style="color:#94a3b8;font-size:13px">材料暂时读取不到，请刷新重试。</div>') + '</div>';
@@ -268,13 +292,16 @@ function render(){
   const NEED_READ = READ_MIN[s.k] || 180;
   const readSec = __secEnterAt[s.k] ? Math.round((Date.now()-__secEnterAt[s.k])/1000) : 0;
   const canSign = signed || readSec >= NEED_READ;
-  h += '<div class="actions"><h3>✅ 本节学习任务</h3><div class="ahint">读完材料签收后，模拟客户来问，你自己打字回复；系统按话术要点判分。答对 '+NEED+' 道即过关，答错可以看标准话术再练。<b>没有选择题，背不下来就写不出来。</b></div>'
+  h += '<div class="actions"><h3>✅ 本节学习任务</h3><div class="ahint">读完材料签收后，先用你自己的话总结这节学了什么，然后模拟客户来问、打字回复；系统按话术要点判分。答对 '+NEED+' 道即过关，答错可以看标准话术再练。<b>没有选择题，背不下来就写不出来。</b></div>'
     + '<div class="act-row">'
     + '<button class="btn '+(signed||canSign?(signed?'btn-ghost':'btn-primary'):'btn-ghost')+'" id="bSign" '+((signed||!canSign)?'disabled':'')+'>'+(signed?'✓ 已签收':(canSign?'我已学完，签收':'📖 阅读中…认真读完材料才能签收'))+'</button>'
     + '<span class="act-state">'+(signed?'已签收':(canSign?'第一步：读完材料后签收':'已阅读 '+readSec+'/'+NEED_READ+' 秒，读完才能签收'))+'</span></div>'
     + '<div class="act-row" style="margin-top:12px">'
-    + '<button class="btn '+(quizPass?'btn-ghost':'btn-primary')+'" id="bChat">💬 '+(quizPass?'再练一题':'开始场景过关')+'</button>'
-    + '<span class="act-state">'+(quizPass?'已过关（可继续练）':(signed?'第二步：模拟客户，打字作答 · '+passCnt+'/'+NEED+' 道':'需先签收'))+'</span></div>'
+    + '<button class="btn '+(summarized?'btn-ghost':(signed?'btn-primary':'btn-ghost'))+'" id="bSummary" '+((!signed&&!summarized)?'disabled':'')+'>'+(summarized?'✓ 学后总结已提交':'📝 写学后总结')+'</button>'
+    + '<span class="act-state">'+(summarized?'总结已提交（主管可在看板查看）':(signed?'第二步：用自己的话总结本节要点':'需先签收'))+'</span></div>'
+    + '<div class="act-row" style="margin-top:12px">'
+    + '<button class="btn '+(quizPass?'btn-ghost':(signed&&summarized?'btn-primary':'btn-ghost'))+'" id="bChat">💬 '+(quizPass?'再练一题':'开始场景过关')+'</button>'
+    + '<span class="act-state">'+(quizPass?'已过关（可继续练）':(signed&&summarized?'第三步：模拟客户，打字作答 · '+passCnt+'/'+NEED+' 道':(signed?'需先写学后总结':'需先签收')))+'</span></div>'
     + '</div>';
   $('content').innerHTML = h;
 
@@ -301,40 +328,150 @@ function render(){
       const readSeconds = Math.round((Date.now()-(__secEnterAt[s.k]||Date.now()))/1000);
       const ok = await writeRecord('sign', s.k, { name:s.name, readSeconds }, true, null);
       if(!ok) return;
-      toast('已签收，接下来模拟客户场景作答'); render();
+      toast('已签收，接下来写学后总结'); render();
     }
+  };
+  $('bSummary').onclick = ()=>{
+    if(!signed){ toast('请先签收再写总结'); return; }
+    openSummaryModal(s.k, ()=>render());
   };
   $('bChat').onclick = ()=>{
     if(!signed){ toast('请先签收再作答'); return; }
+    if(!hasSummary(s.k)){ toast('先写学后总结，再开始场景过关'); return; }
     openChatModal(s.k, ()=>render());
   };
 }
 
+/* 学后总结弹窗：用自己的话总结本节要点，不判分但必填，留痕给主管看板查看 */
+function openSummaryModal(section, onDone){
+  const s = SECTIONS.find(x=>x.k===String(section)) || {name:''};
+  const mask = document.createElement('div'); mask.className='ls-mask';
+  mask.innerHTML = '<div class="ls-modal"><button class="ls-x" data-x>×</button>'
+    + '<h3>📝 学后总结</h3>'
+    + '<div class="ls-tip">合上材料，用你自己的话写写「第 '+(SECTIONS.findIndex(x=>x.k===String(section))+1)+' 节 · '+esc(s.name)+'」里你记住了什么、以后接待会怎么用。写完提交主管才看得到你是认真学了还是划水。不用文采，写要点就行。</div>'
+    + '<textarea class="ls-textarea" id="sumText" style="min-height:130px" placeholder="比如：这节我记住了…（自己打字，禁止粘贴）"></textarea>'
+    + '<div style="margin-top:14px;text-align:right"><button class="btn btn-primary" id="sumSend">提交总结</button></div></div>';
+  document.body.appendChild(mask);
+  const ta = mask.querySelector('#sumText');
+  ta.addEventListener('paste', e=>{ e.preventDefault(); toast('总结请自己打字写，禁止粘贴'); });
+  mask.querySelector('#sumSend').onclick = async ()=>{
+    const txt = (ta.value||'').trim();
+    if(txt.length<10){ toast('再多写一点，至少 10 个字'); return; }
+    const ok = await writeRecord('summary', section, { name:s.name, summary:txt }, true, null);
+    if(!ok) return;
+    mask.remove(); toast('总结已提交，接下来开始场景过关'); if(onDone) onDone();
+  };
+  const close=()=>mask.remove();
+  mask.querySelector('[data-x]').onclick=close;
+  mask.onclick=e=>{ if(e.target===mask) close(); };
+}
+
 function renderLocked(){
-  $('content').innerHTML = '<div class="sec-head"><h2>🔒 这一节还没解锁</h2><p>请按学习路径，先完成上一节的签收和场景过关。</p></div>';
+  $('content').innerHTML = '<div class="sec-head"><h2>🔒 这一节还没解锁</h2><p>请按学习路径，先完成上一节的签收、总结和场景过关。</p></div>';
 }
 function renderGrad(){
-  $('content').innerHTML = '<div class="grad"><h2>🎉 三节全部完成！</h2>'
-    + '<p>你已经走完基础知识自学的全部环节。接下来主管会结合实际接待情况安排上岗与质检跟进；遇到问题随时回看这里的话术要点。</p></div>'
-    + '<div style="background:#fff;border:1px solid var(--border);border-radius:14px;padding:18px 20px;margin-top:16px">'
-    + '<h3 style="font-size:14px;color:#065f46;margin-bottom:10px">📋 想复习？</h3>'
-    + '<div class="act-row">'+SECTIONS.map(s=>'<button class="btn btn-ghost" data-review="'+s.k+'">'+esc(s.name)+'</button>').join('')+'</div></div>';
+  const grad = isGraduated();
+  const tries = examTries();
+  if(grad){
+    const g = myRecords.filter(r=>r.action==='exam' && r.passed).pop();
+    const gdate = g && g.created_at ? new Date(g.created_at).toLocaleDateString('zh-CN') : '';
+    $('content').innerHTML = '<div class="grad"><h2>🎓 培训结业</h2>'
+      + '<p><b style="font-size:16px">'+esc(uname)+'</b>　已通过基础知识自学全部环节'+(gdate?'　结业日期：'+gdate:'')+'</p>'
+      + '<p style="margin-top:8px;font-size:12.5px;opacity:.9">三节学习 + 场景过关 + 结业考核全部完成。接下来主管会结合实际接待情况安排上岗与质检跟进。</p></div>'
+      + '<div style="background:#fff;border:1px solid var(--border);border-radius:14px;padding:18px 20px;margin-top:16px">'
+      + '<h3 style="font-size:14px;color:#065f46;margin-bottom:10px">📋 想复习？</h3>'
+      + '<div class="act-row">'+SECTIONS.map(s=>'<button class="btn btn-ghost" data-review="'+s.k+'">'+esc(s.name)+'</button>').join('')+'</div></div>';
+  } else {
+    $('content').innerHTML = '<div class="sec-head"><h2>🎉 三节全部完成！</h2>'
+      + '<p>还差最后一步：<b>结业考核</b>。连答 5 题、答对 4 题即培训结业'+(tries.length?'（已考 '+tries.length+' 次，最高 '+Math.max.apply(null,tries.map(t=>t.score||0))+' 分）':'')+'。</p>'
+      + '<div class="act-row" style="margin-top:14px"><button class="btn btn-primary" id="bGoExam">🏁 去结业考核</button></div></div>'
+      + '<div style="background:#fff;border:1px solid var(--border);border-radius:14px;padding:18px 20px;margin-top:16px">'
+      + '<h3 style="font-size:14px;color:#065f46;margin-bottom:10px">📋 先复习一遍再考？</h3>'
+      + '<div class="act-row">'+SECTIONS.map(s=>'<button class="btn btn-ghost" data-review="'+s.k+'">'+esc(s.name)+'</button>').join('')+'</div></div>';
+    const go = $('content').querySelector('#bGoExam');
+    if(go) go.onclick = ()=>{ curSec='exam'; render(); };
+  }
   $('content').querySelectorAll('[data-review]').forEach(b=>{
     b.onclick = function(){ const k=b.getAttribute('data-review'); if(String(curSec)!==String(k)) __secEnterAt[k]=Date.now(); curSec = k; render(); };
   });
 }
+/* 结业考核页：三节全过后可考，连答 5 题答对 4 题结业；不通过可重考，每次成绩留痕 */
+function renderExam(){
+  const grad = isGraduated();
+  const tries = examTries();
+  const best = tries.length ? Math.max.apply(null, tries.map(t=>t.score||0)) : null;
+  let h = '<div class="sec-head"><h2>🏁 结业考核</h2>'
+    + '<p>'+(grad?'你已结业。以下可以重考刷新成绩（结业状态不会被覆盖）。':'三节全学完才能参加。规则：<b>连答 5 道场景题（系统从全部内容里抽）</b>，每题限时 3 分钟、不能粘贴，按话术要点判分；<b>答对 4 题即培训结业</b>。不通过可以再考，每次成绩主管都看得到。')+'</p></div>';
+  h += '<div class="actions"><h3>📊 我的考核记录</h3>';
+  if(tries.length){
+    h += '<div style="margin-top:8px">'+tries.slice().reverse().map((t,i)=>{
+      const d = t.created_at ? new Date(t.created_at).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
+      return '<div style="padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:13px">'
+        +(t.passed?'<span class="chip ok">通过</span>':'<span class="chip warn">未通过</span>')
+        + '　第 '+(tries.length-i)+' 次　成绩 '+((t.payload&&t.payload.passCnt)||0)+'/5'+(t.score!=null?'（'+t.score+' 分）':'')
+        + '　<span style="color:#94a3b8">'+d+'</span></div>';
+    }).join('')+'</div>';
+  } else {
+    h += '<div class="ahint" style="margin-top:8px">还没考过。考核题目由主管提供，考的就是前面学的内容。</div>';
+  }
+  h += '<div class="act-row" style="margin-top:14px">'
+    + (grad ? '<button class="btn btn-ghost" id="bExam">🔁 再考一次</button><span class="act-state">已结业 🎓</span>'
+            : '<button class="btn btn-primary" id="bExam">开始结业考核（连答 5 题）</button><span class="act-state">'+(best!=null?'最好成绩 '+best+' 分，答对 4 题过关':'答对 4 题过关')+'</span>')
+    + '</div></div>';
+  $('content').innerHTML = h;
+  const b = $('content').querySelector('#bExam');
+  if(b) b.onclick = openExamFlow;
+}
+/* 考核流程：抽 5 题连答 → 汇总成绩入库（action=exam），答对≥4 结业 */
+function openExamFlow(){
+  const pool = examPool();
+  if(pool.length < 5){ toast('考核题库还没准备好，请联系主管'); return; }
+  const picked = pool.slice().sort(()=>Math.random()-0.5).slice(0,5);
+  let idx = 0, passCnt = 0, results = [];
+  const nextQ = ()=>{
+    if(idx >= picked.length){ finishExam(); return; }
+    const d = picked[idx];
+    openChatModal('exam', null, d, {
+      idx, total:5,
+      onHit: p => { if(p) passCnt++; results.push(!!p); },
+      onNext: () => { idx++; setTimeout(nextQ, 300); }
+    });
+  };
+  const finishExam = async ()=>{
+    const pass = passCnt >= 4;
+    await writeRecord('exam', 'exam', { passCnt, total:5, results }, pass, passCnt*20);
+    const mask = document.createElement('div'); mask.className='ls-mask';
+    mask.innerHTML = '<div class="ls-modal" style="max-width:460px;text-align:center">'
+      + '<h3>'+(pass?'🎓 恭喜，培训结业！':'💪 这次没过，再来一次')+'</h3>'
+      + '<div class="ls-tip" style="font-size:14px">成绩：<b style="font-size:22px;color:'+(pass?'#059669':'#c2660a')+'">'+passCnt+'/5</b>　'+(pass?'已记入主管看板。':'答对 4 题才算过关，回看材料后再考一次。')+'</div>'
+      + '<div style="margin-top:16px"><button class="btn btn-primary" id="examDone">好的</button></div></div>';
+    document.body.appendChild(mask);
+    mask.querySelector('#examDone').onclick = ()=>{ mask.remove(); render(); };
+    mask.onclick = e => { if(e.target===mask){ mask.remove(); render(); } };
+  };
+  nextQ();
+}
 
-/* 实战对练弹窗（开放作答，无选择题；限时 3 分钟，禁粘贴） */
+/* 实战对练弹窗（开放作答，无选择题；限时 3 分钟，禁粘贴）
+   exam 非空 = 结业考核模式：{ idx, total, onHit, onNext }，指定题目、逐题写 exam_q 记录、答完出下一题 */
 const CHAT_TIME_LIMIT = 180; // 秒
-function openChatModal(section, onPass){
-  const pool = drills.filter(d => d.type==='chat' && String(d.section_key)===String(section));
-  if(!pool.length){ toast('本节对练还没准备好'); return; }
-  const d = pool[Math.floor(Math.random()*pool.length)];
+function openChatModal(section, onPass, fixedDrill, exam){
+  let d;
+  if(exam){ d = fixedDrill; }
+  else {
+    const pool = drills.filter(d => d.type==='chat' && String(d.section_key)===String(section));
+    if(!pool.length){ toast('本节对练还没准备好'); return; }
+    d = pool[Math.floor(Math.random()*pool.length)];
+  }
   const mask = document.createElement('div'); mask.className='ls-mask';
-  const passedNow = recsOf(section,'chat').filter(r=>r.passed).length;
-  let html = '<div class="ls-modal"><button class="ls-x" data-x>×</button><h3>💬 场景过关（'+passedNow+'/2）'
+  const passedNow = exam ? exam.idx : recsOf(section,'chat').filter(r=>r.passed).length;
+  const title = exam ? '🏁 结业考核（'+(exam.idx+1)+'/'+exam.total+'）' : '💬 场景过关（'+passedNow+'/2）';
+  const tip = exam
+    ? '<div class="ls-tip">结业考核第 '+(exam.idx+1)+' 题，共 '+exam.total+' 题。<b>不能粘贴，限时 '+CHAT_TIME_LIMIT/60+' 分钟</b>。按要点命中率判分，答对 4 题培训结业。</div>'
+    : '<div class="ls-tip">模拟客户来问，<b>没有选项、不能粘贴，限时 '+CHAT_TIME_LIMIT/60+' 分钟自己打字回复</b>（真实接待不会给你时间慢慢翻资料）。按要点命中率判分，答对 2 道过关；答错可看标准话术再练。</div>';
+  let html = '<div class="ls-modal"><button class="ls-x" data-x>×</button><h3>'+title
     + '　<span id="chatTimer" style="float:right;font-size:15px;color:#059669;font-variant-numeric:tabular-nums">⏱ '+CHAT_TIME_LIMIT+'s</span></h3>'
-    + '<div class="ls-tip">模拟客户来问，<b>没有选项、不能粘贴，限时 '+CHAT_TIME_LIMIT/60+' 分钟自己打字回复</b>（真实接待不会给你时间慢慢翻资料）。按要点命中率判分，答对 2 道过关；答错可看标准话术再练。</div>'
+    + tip
     + '<div style="font-size:12px;color:#9ca3af">场景：'+esc(d.stem)+'</div>'
     + '<div class="ls-customer">🧑 客户：'+esc(d.customer||'')+'</div>'
     + '<textarea class="ls-textarea" id="chatReply" placeholder="输入你打算发给客户的话…（禁止粘贴，请自己打字）"></textarea>'
@@ -381,8 +518,22 @@ function openChatModal(section, onPass){
     out+='<div class="ls-std"><b>📖 标准话术（对照学习）</b>'+esc(d.standard||'')+'</div>'
       +(d.explain?'<div style="margin-top:10px;font-size:12.5px;color:#6b7280">💡 '+esc(d.explain)+'</div>':'');
     const fb=mask.querySelector('#chatFb'); fb.innerHTML=out;
-    await writeRecord('chat', section, { drill_id:d.id, stem:d.stem, customer:d.customer, reply, hit, miss, redline:redHit,
+    await writeRecord(exam?'exam_q':'chat', exam?'exam':section, { drill_id:d.id, stem:d.stem, customer:d.customer, reply, hit, miss, redline:redHit,
       elapsed, timeout, paste:pasteTries }, pass, Math.round(ratio*100));
+    if(exam){
+      if(pass && exam.onHit) exam.onHit(pass);
+      mask.querySelector('#chatSend').disabled=true;
+      const nxt=document.createElement('button');
+      nxt.className='btn btn-primary'; nxt.style.marginTop='12px';
+      nxt.textContent = exam.idx+1 >= exam.total ? '查看考核成绩' : '下一题 →';
+      nxt.onclick=()=>{ mask.remove(); if(exam.onNext) exam.onNext(); };
+      fb.appendChild(nxt);
+      const tipEl=document.createElement('div');
+      tipEl.style.cssText='margin-top:10px;font-size:13px;color:#64748b';
+      tipEl.textContent = pass ? '✅ 这题过了，继续下一题。' : '❌ 这题没过，认真看一遍标准话术，下一题更仔细。';
+      fb.insertBefore(tipEl, nxt);
+      return;
+    }
     // 过关立刻刷新主区：本节走完后下一节即时解锁
     if(pass && onPass) onPass();
     mask.querySelector('#chatSend').disabled=true;
@@ -406,9 +557,10 @@ function openChatModal(section, onPass){
   if(!(await checkAuth())) return;
   const ok = await loadData();
   if(!ok) return;
-  // 默认定位到第一节未完成的
+  // 默认定位到第一节未完成的；三节全完成直接落到结业考核页
   const firstUndone = SECTIONS.find(s=>!secDone(s.k));
   if(firstUndone) curSec = firstUndone.k;
+  else curSec = 'exam';
   __secEnterAt[curSec] = Date.now();   // 阅读计时开始
   $('mask').style.display='none';
   $('layout').style.display='flex';
