@@ -267,8 +267,11 @@ function enhancePane(raw){
     bodyTrs.forEach(tr => {
       const first = ((tr.querySelector('td')||{}).textContent||'').trim();
       const m = first.match(/^【(.+?)】/);
-      if (m) groups.push({ name: m[1], rows: [tr] });
-      else if (groups.length && first.replace(/[\s—|]/g,'')==='') groups[groups.length-1].rows.push(tr);
+      if (m) {
+        const exist = groups.find(g => g.name === m[1]);
+        if (exist) exist.rows.push(tr);
+        else groups.push({ name: m[1], rows: [tr] });
+      }
       else if (groups.length) groups[groups.length-1].rows.push(tr);
       else groups.push({ name: '内容', rows: [tr] });
     });
