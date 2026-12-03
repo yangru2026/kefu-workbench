@@ -138,6 +138,18 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
   </div>
 </div>
 
+<!-- 视频讲解播放弹窗（20261203a） -->
+<div id="videoMask" style="display:none;position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(15,23,42,.72);z-index:9999;align-items:center;justify-content:center;" onclick="if(event.target===this)closeVideo()">
+  <div style="background:#fff;border-radius:14px;padding:14px 16px;width:min(92vw,960px);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <b style="color:#0F3460;font-size:15px">🎬 本节视频讲解</b>
+      <button class="btn btn-ghost" onclick="closeVideo()">✕ 关闭</button>
+    </div>
+    <video id="vidPlayer" controls playsinline style="width:100%;max-height:70vh;border-radius:10px;background:#000;"></video>
+    <div style="color:#64748b;font-size:12px;margin-top:8px">💡 视频内容和下方文字材料完全一致，看完继续完成签收 → 总结 → 过关</div>
+  </div>
+</div>
+
 <div class="layout" id="layout" style="display:none">
   <aside class="path">
     <h3>学习路径（按顺序解锁）</h3>
@@ -196,6 +208,36 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&am
 function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2200); }
 
 var __secEnterAt = {};   // key: courseKey + '#' + sec
+
+/* ===== 视频讲解（20261203a）：每节配 AI 图文讲解视频，存自建 storage ===== */
+var VIDEO_BASE = 'https://114-55-96-76.sslip.io/storage/v1/object/public/videos/';
+var VIDEO_FILES = {
+  'training-basic': [
+    'basic01.mp4','basic02.mp4','basic03.mp4'
+  ],
+  'training-practical': [
+    'prac01.mp4','prac02.mp4','prac03.mp4','prac04.mp4','prac05.mp4','prac06.mp4',
+    'prac07.mp4','prac08.mp4','prac09.mp4','prac10.mp4','prac11.mp4','prac12.mp4'
+  ]
+};
+function videoOf(ck, idx){
+  var a = VIDEO_FILES[ck];
+  return (a && a[idx]) ? VIDEO_BASE + a[idx] : '';
+}
+function openVideo(url){
+  var mask = document.getElementById('videoMask');
+  var v = document.getElementById('vidPlayer');
+  if(!mask || !v) return;
+  v.src = url;
+  mask.style.display = 'flex';
+  try { v.play(); } catch(e){}
+}
+function closeVideo(){
+  var mask = document.getElementById('videoMask');
+  var v = document.getElementById('vidPlayer');
+  if(v){ try{ v.pause(); }catch(e){} v.removeAttribute('src'); v.load(); }
+  if(mask) mask.style.display = 'none';
+}
 
 let sb=null, uid=null, uname='', urole='', drills=[], myRecords=[], panesByCourse={};
 let curCourse='training-basic', curSec='0';
@@ -437,6 +479,9 @@ function render(){
   const node = (label, ok, cur) => '<span class="node '+(ok?'ok':(cur?'cur':''))+'">'+(ok?'✓':(cur?'●':'○'))+' '+label+'</span>';
 
   let h2 = '<div class="sec-head"><h2>'+esc(C.name)+' · 第 '+(idx+1)+' 节 · '+esc(s.name)+'</h2><p>'+esc(s.desc||'')+'</p>'
+    + (videoOf(curCourse, idx)
+      ? '<button class="btn btn-primary" style="margin:8px 0 2px" onclick="openVideo(\''+videoOf(curCourse, idx)+'\')">▶ 看本节视频讲解</button>'
+      : '')
     + '<div class="flow">'+node('阅读材料', signed, !signed)+'<span class="arrow">→</span>'
     + node('签收', signed, !signed)+'<span class="arrow">→</span>'
     + node('学后总结', summarized, signed&&!summarized)+'<span class="arrow">→</span>'
