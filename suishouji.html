@@ -441,8 +441,9 @@
   var SESKEY   = 'suishouji.session';
   var NTKEY    = 'suishouji.notified';
 
-  var SB_URL = 'https://icfgireprowcqwdodfqx.supabase.co';
-  var SB_KEY = 'sb_publishable_LF-obMSRD7DFsY0AcjYZuQ_53P6UlQ8';
+  // 2026-12-04：旧 Supabase 项目已停用（HTTP 402），全站迁到阿里云自建后端
+  var SB_URL = 'https://114-55-96-76.sslip.io';
+  var SB_KEY = 'sb_publishable_Q-gOzaAv6dOjzhVIHGfhFA_UQho0kfT';
   var TBL    = 'suishouji_items';
   var PHONE_URL = 'https://kefu-workbench-c9x.pages.dev/suishouji.html';
 
@@ -1160,7 +1161,9 @@
       var rest = list.slice(4);
       return Promise.all(chunk.map(itemRowWithImages)).then(function(rows){
         return ensureToken().then(function(){
-          return apiFetch('/rest/v1/' + TBL, {
+          // 阿里云后端 upsert 必须显式带 on_conflict=id（旧 Supabase 会自动按主键），
+          // 否则改过的条目重推会 409 duplicate key，导致"改了同步不上去"
+          return apiFetch('/rest/v1/' + TBL + '?on_conflict=id', {
             method: 'POST',
             token: session.access_token,
             prefer: 'resolution=merge-duplicates,return=minimal',
@@ -1238,12 +1241,15 @@
       $('signedBox').classList.add('hide');
     } else {
       var email = (session.user && (session.user.email || session.user.user_metadata && session.user.user_metadata.name)) || '已登录';
+      var pend = pendingList().length;
       if (errMsg){
-        el.classList.add('err'); txt.textContent = '同步失败';
-        if (st) st.innerHTML = '<span class="dotline" style="background:#EF4444"></span><b>' + esc(email) + '</b> · ' + esc(errMsg);
+        el.classList.add('err'); txt.textContent = '同步失败·点此重试';
+        el.title = '点此立即重试同步';
+        if (st) st.innerHTML = '<span class="dotline" style="background:#EF4444"></span><b>' + esc(email) + '</b> · ' + esc(errMsg) + (pend ? ' · 本地还有 ' + pend + ' 条待上传' : '');
       } else {
         el.classList.add('on'); txt.textContent = lastSync ? ('已同步 ' + pad(new Date(lastSync).getHours()) + ':' + pad(new Date(lastSync).getMinutes())) : '云端';
-        if (st) st.innerHTML = '<span class="dotline" style="background:#10B981"></span><b>' + esc(email) + '</b>' + (lastSync ? ' · 上次同步 ' + fmtTime(lastSync) : '');
+        el.title = '点此立即同步';
+        if (st) st.innerHTML = '<span class="dotline" style="background:#10B981"></span><b>' + esc(email) + '</b>' + (lastSync ? ' · 上次同步 ' + fmtTime(lastSync) : '') + (pend ? ' · <span style="color:#d97706">本地 ' + pend + ' 条待上传</span>' : ' · 全部已同步');
       }
       $('loginBox').classList.add('hide');
       $('signedBox').classList.remove('hide');
