@@ -6463,7 +6463,7 @@ const RK_GROUP_LABEL = { '售前1组': 'A组', '售前2组': 'B组', '售前3组
 //   C组：抖音2店 → 抖音4店（用户未改动）
 const RK_GROUP_SHOPS = {
   '售前1组': ['抖音1店', '天猫弥生', '天猫极氧', '快手弥生', '京东弥生', '抖音极氧', '抖音YH', '拼多多YH'],
-  '售前2组': ['抖音3店', '拼多多1店', '拼多多2店', '拼多多3店', '拼多多4店', '拼多多5店', '拼多多7店', '小红书弥生'],
+  '售前2组': ['抖音3店', '拼多多1店', '拼多多2店', '拼多多3店', '拼多多4店', '拼多多5店', '拼多多6店', '小红书弥生'],
   '售前3组': ['抖音2店', '抖音4店']
 };
 // ★ 不参与排名的账号（临时支援/练手号），用户 2026-09-23 确认：「小雷（练手）是临时支援的，不用统计排名」
@@ -6892,7 +6892,7 @@ const RK_TARGET_SEED = [
   ['拼多多1店',0.40,true,5],['拼多多2店',0.38,true,6],['拼多多3店',0.40,true,7],['拼多多4店',0.38,true,8],
   ['拼多多5店',0.40,true,9],['快手弥生',0.40,true,10],['天猫弥生',0.55,true,11],['天猫极氧',0.52,true,12],
   ['全渠道',0.52,true,20],
-  ['拼多多7店',null,false,30],['京东弥生',null,false,31],['小红书弥生',null,false,32],
+  ['拼多多6店',0.40,true,30],['京东弥生',null,false,31],['小红书弥生',null,false,32],
   ['抖音极氧',null,false,33],['抖音YH',null,false,34],['拼多多YH',null,false,35]
 ];
 const RK_TARGET_DEFAULTS = {};
@@ -6906,8 +6906,12 @@ function rkTargetsGet() {
     .then(function(r){ return r.ok ? r.json() : Promise.reject(r.status); })
     .then(function(rows){
       if (Array.isArray(rows) && rows.length) {
-        rkTargets = {};
-        rows.forEach(function(x){ rkTargets[x.shop_name] = x; });
+        // ★2026-12-04：先兜底种子打底再叠 DB —— 新改名/新增的店（如 拼多多6店）DB 还没建行也不丢目标
+        rkTargets = Object.assign({}, RK_TARGET_DEFAULTS);
+        rows.forEach(function(x){
+          if (x.shop_name === '拼多多7店') return;   // 旧名（已改叫拼多多6店），别再进目标表
+          rkTargets[x.shop_name] = x;
+        });
         rkRender();     // 拉到真实目标后重画一次
       }
     })
@@ -7261,7 +7265,7 @@ async function rkTargetSave(btn) {
   const { error } = await supabase.from('shop_targets').upsert(rows, { onConflict: 'shop_name' });
   btn.disabled = false; btn.textContent = '保存';
   if (error) { showToast('❌ 保存失败：' + error.message); return; }
-  rkTargets = {};
+  rkTargets = Object.assign({}, RK_TARGET_DEFAULTS);
   rows.forEach(function(r){ rkTargets[r.shop_name] = r; });
   mask.remove();
   showToast('✅ 目标已保存');
