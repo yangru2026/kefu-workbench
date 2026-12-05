@@ -6771,11 +6771,12 @@ function rkAggByShop(rows, byShop) {
     o.sales += Number(r.sales) || 0;
     if (r.shop_name) o.shops.add(r.shop_name);
     o._rows.push(r);          // ★ 留着原始行，满意度按「好评/差评条数」合计后再算
-    // ★ 响应时间：直接对「每条店铺记录」的响应时间做算术平均（不加权）。
-    //   用户 2026-09-23：「响应不是按询单加权的呀，就是按我的数据源的响应，
-    //   多店铺跨平台的话，就是用平均值公式计算」——取各店响应值等权平均。
+    // ★ 2026-12-05 改口径：响应时间改为「按接待量加权平均」，与数据表/主管表一致
+    //   = SUMPRODUCT(接待量,响应)/SUM(接待量)。权重=reception(接待量)，无接待量则跳过。
+    //   （原 2026-09-23 是等权平均，现按茹姐新口径改为加权）
     const resp = rkNum(r.response_time);
-    if (!isNaN(resp) && resp > 0) { o.respW += resp; o.respN += 1; }
+    const rec = rkNum(r.reception);
+    if (!isNaN(resp) && resp > 0 && !isNaN(rec) && rec > 0) { o.respW += resp * rec; o.respN += rec; }
   });
   return Array.from(map.values()).map(o => ({
     group: o.group, name: o.name, shop: o.shop,
@@ -6810,10 +6811,11 @@ function rkAggPerson(rows) {
     o.sales += Number(r.sales) || 0;
     if (r.shop_name) o.shops.add(r.shop_name);
     o._rows.push(r);          // ★ 留着原始行，满意度按「好评/差评条数」合计后再算
-    // ★ 响应时间：跨店跨平台取「算术平均」（不加权）。
-    //   用户 2026-09-23：「多店铺跨平台的话，就是用平均值公式计算」
+    // ★ 2026-12-05 改口径：跨店响应改为「按接待量加权平均」，与数据表/主管表一致
+    //   = SUMPRODUCT(接待量,响应)/SUM(接待量)。权重=reception(接待量)。
     const resp = rkNum(r.response_time);
-    if (!isNaN(resp) && resp > 0) { o.respW += resp; o.respN += 1; }
+    const rec = rkNum(r.reception);
+    if (!isNaN(resp) && resp > 0 && !isNaN(rec) && rec > 0) { o.respW += resp * rec; o.respN += rec; }
   });
   const out = Array.from(map.values()).map(o => {
     const std = RK_GROUP_SHOPS[o.group] || [];
