@@ -6480,7 +6480,7 @@ const RK_EXCLUDE_STAFF = [
 const RK_METRICS = [
   { key: 'conversion',   label: '转化率', fmt: 'pct',   better: 'high', icon: '', tip: '付款 ÷ 询单' },
   { key: 'sales',        label: '销售额', fmt: 'money', better: 'high', icon: '', tip: '毛额合计' },
-  { key: 'satisfaction', label: '满意度', fmt: 'pct',   better: 'high', icon: '', tip: '好评 ÷ 评价总数' },
+  { key: 'satisfaction', label: '满意度', fmt: 'pct2',  better: 'high', icon: '', tip: '好评 ÷ 评价总数' },
   // ★ 2026-09-23 用户指出口径说明写错了（截图圈出「仅统计响应最快的记录」）：
   //   实际算法是「各店响应时间等权算术平均」，与该文案完全不符，必须改。
   { key: 'response',     label: '响应',   fmt: 'sec',   better: 'low',  icon: '', tip: '各店响应时间取平均' }
@@ -6526,9 +6526,19 @@ function rkShopTopBadges(list) {
 function rkEsc(v) {
   return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
+// ★2026-12-05（茹姐口径）：满意度显示保留2位小数且【不四舍五入】。
+//   绩效按真实值算，97.99% 就是 97.99%，绝不因四舍五入显示成 98% 让人误判达标。
+//   这里向下截断到2位（floor），例如 0.97999 → 97.99%；0.98000 → 98.00%。
+//   达标判定仍用原始 good/bad 比值（rkSatGap），不受显示影响。
+function rkSatFmt(v) {
+  if (v === null || v === undefined || v === '' || (typeof v === 'number' && !isFinite(v))) return '—';
+  const pct = Math.floor(Number(v) * 10000) / 100;   // 先放大到「百分数×100」再向下取整
+  return pct.toFixed(2) + '%';
+}
 function rkFmt(v, fmt) {
   if (v === null || v === undefined || v === '' || (typeof v === 'number' && !isFinite(v))) return '—';
   if (fmt === 'pct') return (v * 100).toFixed(1) + '%';
+  if (fmt === 'pct2') return rkSatFmt(v);            // 满意度专用：2位、向下截断
   if (fmt === 'money') return '¥' + Math.round(v).toLocaleString();
   if (fmt === 'sec') return Math.round(v) + 's';
   return String(v);
@@ -7084,7 +7094,7 @@ function rkPersonRowHTML(p) {
     '<span>' + (p.conv === null ? '—' : (p.conv * 100).toFixed(1) + '%') +
       '<i>/ ' + (p.convT ? (p.convT * 100).toFixed(0) + '%' : '不考核') + '</i></span>' +
     '<span>' + convCell + '</span>' +
-    '<span>' + (p.sat === null ? '—' : (p.sat * 100).toFixed(1) + '%') + '<i>/ 98%</i></span>' +
+    '<span>' + rkSatFmt(p.sat) + '<i>/ 98%</i></span>' +
     '<span>' + satCell + '</span>' +
     '<span class="rk-tgt-worst">' + (p.worst ? rkEsc(p.worst.shop) + ' 差' + p.worst.need + ' 单' : '—') + '</span>' +
   '</div>';
@@ -7098,7 +7108,7 @@ function rkPersonDetailHTML(p) {
     '<div class="rk-pt-head">👤 ' + rkEsc(p.name) +
       '<span class="rk-sub">本月累计 询单 ' + Math.round(p.inq) + ' · 付款 ' + Math.round(p.pay) +
       ' · 转化率 ' + (p.conv === null ? '—' : (p.conv * 100).toFixed(1) + '%') +
-      ' · 满意度 ' + (p.sat === null ? '—' : (p.sat * 100).toFixed(1) + '%') + '</span></div>';
+      ' · 满意度 ' + rkSatFmt(p.sat) + '</span></div>';
   // 转化率
   html += '<div class="rk-pt-row"><span class="rk-pt-k">转化率</span>' +
     '<span class="rk-pt-bar">' + rkPbar(p.conv, p.convT, convCls) + '</span>' +
@@ -7111,7 +7121,7 @@ function rkPersonDetailHTML(p) {
   // 满意度
   html += '<div class="rk-pt-row"><span class="rk-pt-k">满意度</span>' +
     '<span class="rk-pt-bar">' + rkPbar(p.sat, p.satT, satCls) + '</span>' +
-    '<span class="rk-pt-v">' + (p.sat === null ? '—' : (p.sat * 100).toFixed(1) + '%') + '<i>/ 98%</i></span>' +
+    '<span class="rk-pt-v">' + rkSatFmt(p.sat) + '<i>/ 98%</i></span>' +
     '<span class="rk-pt-gap">' + (p.satGap
       ? (p.satGap.noReview ? '<b class="na">本月无评价</b>'
           : (p.satGap.ok ? '<b class="ok">达标' + (p.satGap.extra > 0 ? ' +' + p.satGap.extra : '') + '</b>'
@@ -7202,7 +7212,7 @@ function rkTargetRowHTML(name, o, t, isAll) {
     '<span>' + (conv === null ? '—' : (conv * 100).toFixed(1) + '%') +
       (ct ? '<i>/ ' + (ct * 100).toFixed(0) + '%</i>' : '<i>/ 不考核</i>') + '</span>' +
     '<span>' + convCell + '</span>' +
-    '<span>' + (sat === null ? '—' : (sat * 100).toFixed(1) + '%') + '<i>/ ' + (st * 100).toFixed(0) + '%</i></span>' +
+    '<span>' + rkSatFmt(sat) + '<i>/ ' + (st * 100).toFixed(0) + '%</i></span>' +
     '<span>' + satCell + '</span>' +
   '</div>';
 }
@@ -8147,7 +8157,7 @@ function rkRenderTable(rows, M) {
       '<td class="rk-c-shop">' + shopCell + '</td>' +
       '<td class="' + (rkSortKey === 'conversion' ? 'rk-hl ' : '') + 'rk-good">' + rkFmt(r.conversion, 'pct') + '</td>' +
       '<td class="' + (rkSortKey === 'sales' ? 'rk-hl ' : '') + '">' + rkFmt(r.sales, 'money') + '</td>' +
-      '<td class="' + (rkSortKey === 'satisfaction' ? 'rk-hl ' : '') + '">' + rkFmt(r.satisfaction, 'pct') + '</td>' +
+      '<td class="' + (rkSortKey === 'satisfaction' ? 'rk-hl ' : '') + '">' + rkFmt(r.satisfaction, 'pct2') + '</td>' +
       '<td class="' + (rkSortKey === 'response' ? 'rk-hl ' : '') + '">' + rkFmt(r.response, 'sec') + '</td>' +
       '</tr>';
   });
