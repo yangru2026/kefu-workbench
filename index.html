@@ -6526,19 +6526,21 @@ function rkShopTopBadges(list) {
 function rkEsc(v) {
   return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-// ★2026-12-05（茹姐口径）：满意度显示保留2位小数且【不四舍五入】。
-//   绩效按真实值算，97.99% 就是 97.99%，绝不因四舍五入显示成 98% 让人误判达标。
-//   这里向下截断到2位（floor），例如 0.97999 → 97.99%；0.98000 → 98.00%。
-//   达标判定仍用原始 good/bad 比值（rkSatGap），不受显示影响。
-function rkSatFmt(v) {
+// ★2026-12-05（茹姐口径）：满意度、转化率显示都保留2位小数且【不四舍五入】。
+//   绩效按真实值算，97.99% 就是 97.99%、43.19% 就是 43.19%，
+//   绝不因四舍五入显示成 98%/43.2% 让人误判达标。
+//   这里向下截断到2位（floor），例如 0.97999→97.99%、0.98000→98.00%、0.43191→43.19%。
+//   达标判定仍用原始比值（rkSatGap/rkConvGap），不受显示影响。
+function rkPctFmt(v) {
   if (v === null || v === undefined || v === '' || (typeof v === 'number' && !isFinite(v))) return '—';
   const pct = Math.floor(Number(v) * 10000) / 100;   // 先放大到「百分数×100」再向下取整
   return pct.toFixed(2) + '%';
 }
+function rkSatFmt(v) { return rkPctFmt(v); }         // 满意度（兼容旧调用）
 function rkFmt(v, fmt) {
   if (v === null || v === undefined || v === '' || (typeof v === 'number' && !isFinite(v))) return '—';
-  if (fmt === 'pct') return (v * 100).toFixed(1) + '%';
-  if (fmt === 'pct2') return rkSatFmt(v);            // 满意度专用：2位、向下截断
+  if (fmt === 'pct') return rkPctFmt(v);             // 转化率：2位、向下截断
+  if (fmt === 'pct2') return rkPctFmt(v);            // 满意度：2位、向下截断
   if (fmt === 'money') return '¥' + Math.round(v).toLocaleString();
   if (fmt === 'sec') return Math.round(v) + 's';
   return String(v);
@@ -7091,7 +7093,7 @@ function rkPersonRowHTML(p) {
   const safeName = String(p.name).replace(/'/g, "\\'");
   return '<div class="rk-target-tr rk-pt" onclick="rkPickPerson(\'' + safeName + '\')" title="点名字看单人达标明细">' +
     '<span class="rk-tgt-name">' + rkEsc(p.name) + '</span>' +
-    '<span>' + (p.conv === null ? '—' : (p.conv * 100).toFixed(1) + '%') +
+    '<span>' + rkPctFmt(p.conv) +
       '<i>/ ' + (p.convT ? (p.convT * 100).toFixed(0) + '%' : '不考核') + '</i></span>' +
     '<span>' + convCell + '</span>' +
     '<span>' + rkSatFmt(p.sat) + '<i>/ 98%</i></span>' +
@@ -7107,12 +7109,12 @@ function rkPersonDetailHTML(p) {
   let html = '<div class="rk-person-target">' +
     '<div class="rk-pt-head">👤 ' + rkEsc(p.name) +
       '<span class="rk-sub">本月累计 询单 ' + Math.round(p.inq) + ' · 付款 ' + Math.round(p.pay) +
-      ' · 转化率 ' + (p.conv === null ? '—' : (p.conv * 100).toFixed(1) + '%') +
+      ' · 转化率 ' + rkPctFmt(p.conv) +
       ' · 满意度 ' + rkSatFmt(p.sat) + '</span></div>';
   // 转化率
   html += '<div class="rk-pt-row"><span class="rk-pt-k">转化率</span>' +
     '<span class="rk-pt-bar">' + rkPbar(p.conv, p.convT, convCls) + '</span>' +
-    '<span class="rk-pt-v">' + (p.conv === null ? '—' : (p.conv * 100).toFixed(1) + '%') +
+    '<span class="rk-pt-v">' + rkPctFmt(p.conv) +
       '<i>/ ' + (p.convT ? (p.convT * 100).toFixed(0) + '%' : '不考核') + '</i></span>' +
     '<span class="rk-pt-gap">' + (p.convGap
       ? (p.convGap.ok ? '<b class="ok">达标' + (p.convGap.extra > 0 ? ' +' + p.convGap.extra : '') + '</b>'
@@ -7140,7 +7142,7 @@ function rkPersonDetailHTML(p) {
                  : '<b class="no">还差 ' + sg.need + ' 条</b>')) : '<b class="na">—</b>';
     return '<div class="rk-pt-shop"><span class="rk-tgt-name">' + rkEsc(o.shop) + '</span>' +
       '<span>询单 ' + Math.round(o.inq) + ' · 付款 ' + Math.round(o.pay) + '</span>' +
-      '<span>转化 ' + (o.inq > 0 ? (o.pay / o.inq * 100).toFixed(1) + '%' : '—') +
+      '<span>转化 ' + (o.inq > 0 ? rkPctFmt(o.pay / o.inq) : '—') +
         '<i>/ ' + (t > 0 ? (t * 100).toFixed(0) + '%' : '不考核') + '</i></span>' +
       '<span>' + cc + '</span>' +
       '<span>好评 ' + Math.round(o.g) + '/' + Math.round(o.g + o.b) + '</span>' +
@@ -7209,7 +7211,7 @@ function rkTargetRowHTML(name, o, t, isAll) {
     '<span class="rk-tgt-name">' + rkEsc(name) + '</span>' +
     '<span>' + Math.round(o.inq) + '</span>' +
     '<span>' + Math.round(o.pay) + '</span>' +
-    '<span>' + (conv === null ? '—' : (conv * 100).toFixed(1) + '%') +
+    '<span>' + rkPctFmt(conv) +
       (ct ? '<i>/ ' + (ct * 100).toFixed(0) + '%</i>' : '<i>/ 不考核</i>') + '</span>' +
     '<span>' + convCell + '</span>' +
     '<span>' + rkSatFmt(sat) + '<i>/ ' + (st * 100).toFixed(0) + '%</i></span>' +
