@@ -21,6 +21,23 @@ const IMG_CACHE = 'kefu-sw-img-v1';   // 固定名：升级 SW 不清空已缓�
 const IMG_MAX_ENTRIES = 800;
 const HTML_TIMEOUT = 1800;             // HTML 等网络的上限，超时就用缓存
 
+/* 2026-12-07 质检页「网页似乎有问题」根因：客服网络到 Cloudflare 抖动，且该子页
+   首次打开无精确缓存（?v= 精确匹配），SW 只能给 503 纯文本 → 浏览器显示 Chrome 错误页。
+   增强：无精确缓存时 ① 网络上限 8s（原来无限等）② 失败回退任意 ?v= 的旧缓存 ③ 再没有
+   就返回「自动重试页」（3 秒自动刷新），不再让客服看到冷冰冰的错误页。 */
+const RETRY_HTML = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
+  + '<meta name="viewport" content="width=device-width,initial-scale=1">'
+  + '<title>网络波动 · 自动重试中</title><style>'
+  + 'body{font-family:system-ui,"Segoe UI","Microsoft YaHei",sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f6f7f9;color:#333}'
+  + '.box{text-align:center}.ico{font-size:52px}h2{font-size:18px;margin:12px 0 6px}p{font-size:13px;color:#888;margin:4px 0 18px}'
+  + 'button{background:#10B981;color:#fff;border:none;border-radius:8px;padding:10px 26px;font-size:14px;cursor:pointer}'
+  + '</style></head><body><div class="box"><div class="ico">📶</div>'
+  + '<h2>网络波动，页面没加载出来</h2>'
+  + '<p>通常是网络瞬时不稳定，<b id="cd">3</b> 秒后自动重试</p>'
+  + '<button onclick="location.reload()">立即重试</button></div>'
+  + '<scr' + 'ipt>var n=3;var t=setInterval(function(){n--;document.getElementById("cd").textContent=n;'
+  + 'if(n<=0){clearInterval(t);location.reload();}},1000);</scr' + 'ipt></body></html>';
+
 // 安装时只预热「小体积 + 必需」的库；xlsx(861KB) 改为用到时再下载
 const LIB_ASSETS = [
   './vendor/supabase.min.js?v=2',
@@ -86,7 +103,17 @@ self.addEventListener('fetch', (e) => {
         return r;
       });
       if (!hit) {
-        try { return await net; } catch (err) { return new Response('离线且无缓存', { status: 503 }); }
+        // 2026-12-07 增强：无精确缓存时不再无限等网络
+        try {
+          const r = await Promise.race([
+            net,
+            new Promise(res => setTimeout(() => res('__timeout__'), 8000)),
+          ]);
+          if (r !== '__timeout__') return r;
+        } catch (err) { /* 网络失败，落到兜底 */ }
+        const loose = await c.match(req, { ignoreSearch: true });   // 任意 ?v= 的旧缓存，总比错误页强
+        if (loose) return loose;
+        return new Response(RETRY_HTML, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
       }
       const timeout = new Promise(res => setTimeout(() => res('__timeout__'), HTML_TIMEOUT));
       const winner = await Promise.race([net.catch(() => '__fail__'), timeout]);
