@@ -89,6 +89,30 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
 .tp-internal{border:2px dashed #ef4444!important;background:#fff1f2!important}
 .tp-intwarn{display:block;margin-top:6px;font-size:12.5px;color:#b91c1c;font-weight:600}
 
+/* 花色记忆第 4 节：内容由 training_flavor_items 提供，页面不内置真实花色或价格 */
+.flavor-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.flavor-card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;}
+.flavor-card.done{border-color:#a7f3d0;background:#f6fefb;}
+.flavor-card h3{font-size:15px;color:#065f46;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.flavor-card p{font-size:12.5px;color:var(--muted);line-height:1.7;}
+.flavor-card .act-row{margin-top:auto;}
+.flavor-count{font-size:12px;font-weight:700;padding:2px 9px;border-radius:20px;background:#fef3c7;color:#92400e;}
+.flavor-card.done .flavor-count{background:#d1fae5;color:#065f46;}
+.flavor-empty{background:#fff;border:1px dashed #a7f3d0;border-radius:14px;padding:34px 24px;text-align:center;}
+.flavor-empty .big{font-size:34px;margin-bottom:8px;}
+.flavor-empty h3{font-size:17px;color:#065f46;margin-bottom:8px;}
+.flavor-empty p{font-size:13px;color:var(--muted);line-height:1.8;}
+.flavor-question{background:#fff;border:1px solid var(--border);border-radius:14px;padding:22px 24px;}
+.flavor-qimg{display:block;width:100%;max-width:360px;max-height:300px;object-fit:contain;margin:0 auto 16px;border-radius:12px;background:#f8fafc;}
+.flavor-qname{text-align:center;font-size:24px;font-weight:800;color:#065f46;padding:18px 0 22px;}
+.flavor-answer{width:100%;padding:12px 14px;border:1px solid #d1d5db;border-radius:9px;font-size:15px;font-family:inherit;}
+.flavor-answer:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-light);}
+.flavor-fb{margin-top:14px;padding:13px 14px;border-radius:9px;font-size:13px;line-height:1.7;}
+.flavor-fb.right{background:#d1fae5;color:#065f46;}
+.flavor-fb.wrong{background:#fee2e2;color:#991b1b;}
+.flavor-fb .answer{margin-top:6px;font-weight:700;}
+@media(max-width:820px){.flavor-grid{grid-template-columns:1fr;}}
+
 /* 弹窗 */
 .ls-mask{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:5000;display:flex;align-items:center;justify-content:center;padding:20px;}
 .ls-modal{background:#fff;border-radius:14px;max-width:580px;width:100%;max-height:88vh;overflow:auto;padding:24px 26px;box-shadow:0 20px 60px rgba(0,0,0,.25);}
@@ -128,7 +152,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
   <h1>📘 新人自学 · 基础知识</h1>
   <span class="sub">按顺序学，每节过关才能开下一节</span>
   <span class="grow"></span>
-  <span class="chip lock" id="progressChip">进度 0/3</span>
+  <span class="chip lock" id="progressChip">进度 0/4</span>
 </div>
 
 <div class="mask" id="mask">
@@ -154,7 +178,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
   <aside class="path">
     <h3>学习路径（按顺序解锁）</h3>
     <div id="steps"></div>
-    <div class="tip">💡 每一节要走完「<b>签收 → 学后总结 → 场景过关</b>」才算完成：签收后先用自己的话总结本节要点，再模拟客户来问、自己打字回复（没有选项、<b>不能粘贴、每题限时 3 分钟</b>），答对 2 道即过关。三节全过后参加<b>🏁 结业考核</b>：连答 5 题答对 4 题，培训结业。</div>
+    <div class="tip">💡 前三节要走完「<b>签收 → 学后总结 → 场景过关</b>」；第 4 节是<b>花色记忆</b>，分别完成「看图识花名」和「看花名报到手价」，两个环节各答对 2 道。所有作答<b>不能粘贴、每题限时 3 分钟</b>。四节全过后参加<b>🏁 结业考核</b>：连答 5 题答对 4 题，培训结业。</div>
     <div id="freeBox" style="display:none;margin-top:12px;padding:11px 12px;background:#fff;border:1px dashed #a7f3d0;border-radius:10px">
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12.5px;color:#065f46;font-weight:600">
         <input type="checkbox" id="freeToggle" style="width:16px;height:16px;accent-color:#10b981">
@@ -173,13 +197,14 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
 const SUPABASE_URL = 'https://114-55-96-76.sslip.io';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhZmFzZSIsInJlZiI6Im1waW14c2t2YmJxenZ3d2VoemVwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ4NTE4NDMsImV4cCI6MjExMDQyNzg0M30.-drPkW87wRvaaSpdojOPiBH5FupIWWrEenTFAWtQKx4';
 
-/* 两门课程，循序渐进：先基础知识（3节），再售前实战（12节）。题目由主管提供（training_drills 按 page_key+section_key 入库即生效） */
+/* 两门课程，循序渐进：先基础知识（4节，含花色记忆），再售前实战（12节）。题目由主管提供（training_drills 按 page_key+section_key 入库即生效） */
 const COURSES = [
   { key:'training-basic', name:'基础知识', tag:'第 1 门 · 入门',
     secs:[
       {name:'品牌资质与信任背书', desc:'先把「我们是谁、怎么证明正品」讲清楚'},
       {name:'核心参数', desc:'含水量 / 基弧 / 度数换算 / 透氧，被问最多'},
-      {name:'佩戴与护理常识', desc:'正反判断、浸泡、睡觉洗澡等纠结问题'}
+      {name:'佩戴与护理常识', desc:'正反判断、浸泡、睡觉洗澡等纠结问题'},
+      {name:'花色记忆', desc:'看图识花名 + 看花名报到手价，两环节各答对 2 道', kind:'flavor'}
     ]},
   { key:'training-practical', name:'售前实战', tag:'第 2 门 · 进阶',
     secs:[
@@ -239,7 +264,7 @@ function closeVideo(){
   if(mask) mask.style.display = 'none';
 }
 
-let sb=null, uid=null, uname='', urole='', drills=[], myRecords=[], panesByCourse={};
+let sb=null, uid=null, uname='', urole='', drills=[], myRecords=[], panesByCourse={}, flavorItems=[];
 let curCourse='training-basic', curSec='0';
 /* 自由浏览模式（仅主管可见开关）：所有节直接解锁、签收免倒计时、总结/答题可跳过 */
 let freeMode = false;
@@ -261,15 +286,18 @@ async function checkAuth(){
 
 async function loadData(){
   const keys = COURSES.map(c=>c.key);
-  const [pgs, dr, rec] = await Promise.all([
+  const [pgs, dr, rec, fl] = await Promise.all([
     sb.from('training_pages').select('key,html').in('key', keys),
     sb.from('training_drills').select('*').in('page_key', keys).eq('active', true).order('sort_order'),
-    sb.from('learning_records').select('*').eq('user_id', uid).in('page_key', keys).order('created_at')
+    sb.from('learning_records').select('*').eq('user_id', uid).in('page_key', keys).order('created_at'),
+    sb.from('training_flavor_items').select('*').eq('active', true).order('sort_order')
   ]);
   if(pgs.error){ $('maskDesc').textContent='学习材料加载失败：'+pgs.error.message; return false; }
   (pgs.data||[]).forEach(p => { panesByCourse[p.key] = parsePanes(p.html||''); });
   drills = dr.data || [];
   myRecords = rec.data || [];
+  flavorItems = fl.data || [];
+  if(fl.error) console.warn('花色记忆内容暂未配置：', fl.error.message);
   return true;
 }
 
@@ -343,7 +371,16 @@ function COURSE(){ return COURSES.find(c=>c.key===curCourse) || COURSES[0]; }
 function paneOf(ck, sec){ return (panesByCourse[ck]||{})[String(sec)]; }
 function recsOfC(ck, sec, action){ return myRecords.filter(r => r.page_key===ck && String(r.section_key)===String(sec) && r.action===action); }
 function hasDrillsC(ck, sec){ return drills.some(d => d.page_key===ck && String(d.section_key)===String(sec) && d.type==='chat'); }
+function isFlavorSec(ck, sec){
+  const c = COURSES.find(x=>x.key===ck);
+  const i = c ? c.secs.findIndex((s,n)=>String(n)===String(sec)) : -1;
+  return !!(c && i>=0 && c.secs[i].kind==='flavor');
+}
+function flavorPassCnt(ck, sec, action){ return recsOfC(ck,sec,action).filter(r=>r.passed).length; }
 function secDoneC(ck, sec){
+  if(isFlavorSec(ck,sec)){
+    return flavorPassCnt(ck,sec,'flavor_name')>=2 && flavorPassCnt(ck,sec,'flavor_price')>=2;
+  }
   if(recsOfC(ck,sec,'sign').length===0) return false;
   if(recsOfC(ck,sec,'summary').length===0) return false;
   if(hasDrillsC(ck,sec) && recsOfC(ck,sec,'chat').filter(r=>r.passed).length<2) return false;
@@ -368,6 +405,9 @@ function readMinC(ck, sec){ const t=READ_MIN_TABLE[ck]||{}; return t[Number(sec)
 function courseDoneCnt(ck){ const c=COURSES.find(x=>x.key===ck); return c ? c.secs.filter((s,i)=>secDoneC(ck,String(i))).length : 0; }
 function secStatusC(ck, sec){
   if(secDoneC(ck,sec)) return { cls:'done', flag:'✅', label:'已完成' };
+  if(isFlavorSec(ck,sec) && (flavorPassCnt(ck,sec,'flavor_name')>0 || flavorPassCnt(ck,sec,'flavor_price')>0)){
+    return { cls:'doing', flag:'🟡', label:'进行中' };
+  }
   const signed = recsOfC(ck,sec,'sign').length>0;
   if(signed) return { cls:'doing', flag:'🟡', label:'进行中' };
   if(!isUnlockedC(ck,sec)) return { cls:'locked', flag:'🔒', label:'未解锁' };
@@ -464,6 +504,7 @@ function render(){
 
   // 主区
   if(String(curSec)==='exam'){ renderExam(); return; }
+  if(isFlavorSec(curCourse,curSec)){ renderFlavorSection(); return; }
   if(courseDoneCnt(curCourse)===C.secs.length){ renderGrad(); return; }
   const idx = Number(curSec);
   const s = C.secs[idx];
@@ -550,6 +591,128 @@ function render(){
     if(!hasSummaryC(curCourse,curSec) && !freeMode){ toast('先写学后总结，再开始场景过关'); return; }
     openChatModal(curSec, ()=>render());
   };
+}
+
+/* 花色记忆第 4 节：两个独立记忆环节，内容为空时只显示待主管配置 */
+function renderFlavorSection(){
+  const C = COURSE();
+  const idx = Number(curSec);
+  const s = C.secs[idx];
+  const namePass = flavorPassCnt(curCourse,curSec,'flavor_name');
+  const pricePass = flavorPassCnt(curCourse,curSec,'flavor_price');
+  const nameDone = namePass>=2, priceDone = pricePass>=2;
+  const node = (label, ok, cur) => '<span class="node '+(ok?'ok':(cur?'cur':''))+'">'+(ok?'✓':(cur?'●':'○'))+' '+label+'</span>';
+  let h = '<div class="sec-head"><h2>'+esc(C.name)+' · 第 '+(idx+1)+' 节 · '+esc(s.name)+'</h2>'
+    + '<p>'+esc(s.desc||'')+'</p>'
+    + '<div class="flow">'+node('看图识花名 '+Math.min(namePass,2)+'/2',nameDone,!nameDone)+'<span class="arrow">→</span>'
+    + node('看花名报到手价 '+Math.min(pricePass,2)+'/2',priceDone,!priceDone)+'<span class="arrow">→</span>'
+    + node('解锁结业考核',nameDone&&priceDone,false)+'</div></div>';
+
+  if(!flavorItems.length){
+    h += '<div class="flavor-empty"><div class="big">🌼</div><h3>待主管配置</h3>'
+      + '<p>花色记忆内容尚未配置。主管填入「花名、别名、图片、到手价」后，这里会自动出题。<br>'
+      + '在内容配置好之前，本环节不会判定为已完成，也不会解锁结业考核。</p></div>';
+    $('content').innerHTML=h;
+    return;
+  }
+
+  h += '<div class="flavor-grid">'
+    + '<div class="flavor-card '+(nameDone?'done':'')+'"><h3>🖼️ 看图识花名 <span class="flavor-count">'+Math.min(namePass,2)+'/2</span></h3>'
+    + '<p>看佩戴图输入正式花名；常见空格、标点和大小写差异不影响判定，也可以使用主管配置的别名。</p>'
+    + '<div class="act-row"><button class="btn '+(nameDone?'btn-ghost':'btn-primary')+'" id="bFlavorName">'+(nameDone?'✓ 已过关 · 再练一题':'开始看图识花名')+'</button></div></div>'
+    + '<div class="flavor-card '+(priceDone?'done':'')+'"><h3>💰 看花名报到手价 <span class="flavor-count">'+Math.min(pricePass,2)+'/2</span></h3>'
+    + '<p>看到花名后输入这张卡的<b>到手价</b>。只认金额，不认日常价；¥、元和千分位格式不影响判定。</p>'
+    + '<div class="act-row"><button class="btn '+(priceDone?'btn-ghost':'btn-primary')+'" id="bFlavorPrice">'+(priceDone?'✓ 已过关 · 再练一题':'开始看花名报价格')+'</button></div></div>'
+    + '</div>'
+    + '<div class="actions" style="margin-top:16px"><h3>📌 过关规则</h3><div class="ahint">两个环节各答对 2 道即完成第 4 节。每题 3 分钟、超时自动提交、禁止粘贴；答案、耗时、超时和粘贴次数都会留痕。答错后会显示正确内容，可以立即再练。</div></div>';
+  $('content').innerHTML=h;
+  $('bFlavorName').onclick=()=>openFlavorModal('flavor_name',()=>render());
+  $('bFlavorPrice').onclick=()=>openFlavorModal('flavor_price',()=>render());
+}
+
+function normFlavorName(s){
+  return String(s==null?'':s)
+    .replace(/[\s\u3000\u00b7\u30fb\u2014\u2013\-_\uff08\uff09()\u3010\u3011\[\]\u201c\u201d\u2018\u2019"'.。,，、]/g,'')
+    .toLowerCase();
+}
+function matchFlavorName(input,item){
+  const v=normFlavorName(input);
+  if(!v) return false;
+  const all=[item.name].concat(Array.isArray(item.aliases)?item.aliases:[]);
+  return all.some(a=>normFlavorName(a)===v);
+}
+function numOfFlavorPrice(s){
+  const m=String(s==null?'':s).replace(/[,，\s]/g,'').match(/-?\d+(\.\d+)?/);
+  return m ? parseFloat(m[0]) : NaN;
+}
+function matchFlavorPrice(input,item){
+  const v=numOfFlavorPrice(input), d=numOfFlavorPrice(item.deal_price);
+  return !isNaN(v) && !isNaN(d) && Math.abs(v-d)<0.009;
+}
+
+function openFlavorModal(stage,onDone){
+  const isName=stage==='flavor_name';
+  const pool=flavorItems.filter(d=>d && d.name && (isName ? d.image_url : d.deal_price!=null));
+  if(!pool.length){ toast('花色记忆内容待主管配置'); return; }
+  const d=pool[Math.floor(Math.random()*pool.length)];
+  const mask=document.createElement('div'); mask.className='ls-mask';
+  const title=isName?'🖼️ 看图识花名':'💰 看花名报到手价';
+  const prompt=isName?'看图片，输入这张花色对应的正式花名。':'看花名，输入这张卡的到手价。';
+  mask.innerHTML='<div class="ls-modal" style="max-width:620px"><button class="ls-x" data-x>×</button>'
+    + '<h3>'+title+'　<span id="flavorTimer" style="float:right;font-size:15px;color:#059669;font-variant-numeric:tabular-nums">⏱ 180s</span></h3>'
+    + '<div class="ls-tip">'+prompt+' <b>不能粘贴，限时 3 分钟</b>。</div>'
+    + (isName?'<img class="flavor-qimg" src="'+esc(d.image_url)+'" alt="花色图片">':'<div class="flavor-qname">'+esc(d.name)+'</div>')
+    + '<input class="flavor-answer" id="flavorAnswer" autocomplete="off" placeholder="'+(isName?'输入花名…':'输入到手价，例如 59…')+'">'
+    + '<div style="margin-top:14px;text-align:right"><button class="btn btn-primary" id="flavorSend">提交答案</button></div>'
+    + '<div id="flavorFb"></div></div>';
+  document.body.appendChild(mask);
+
+  const t0=Date.now();
+  let left=180, timer=null, done=false, pasteTries=0;
+  const stopTimer=()=>{ if(timer){ clearInterval(timer); timer=null; } };
+  timer=setInterval(()=>{
+    left--;
+    const tEl=mask.querySelector('#flavorTimer');
+    if(tEl){ tEl.textContent='⏱ '+left+'s'; if(left<=30) tEl.style.color='#dc2626'; }
+    if(left<=0){ stopTimer(); doSubmit(); }
+  },1000);
+  const input=mask.querySelector('#flavorAnswer');
+  input.addEventListener('paste',e=>{ e.preventDefault(); pasteTries++; toast('花色记忆不允许粘贴，请自己打字'); });
+  input.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); doSubmit(); } });
+  input.focus();
+
+  async function doSubmit(){
+    if(done) return;
+    done=true; stopTimer();
+    const answer=(input.value||'').trim();
+    const elapsed=Math.round((Date.now()-t0)/1000);
+    const timeout=left<=0;
+    if(!answer && !timeout){ toast('先输入答案再提交'); done=false; input.focus(); return; }
+    const pass=isName?matchFlavorName(answer,d):matchFlavorPrice(answer,d);
+    const dailyHit=!isName && !pass && d.daily_price!=null && Math.abs(numOfFlavorPrice(answer)-numOfFlavorPrice(d.daily_price))<0.009;
+    const expected=isName?d.name:('¥'+numOfFlavorPrice(d.deal_price));
+    let fb='<div class="flavor-fb '+(pass?'right':'wrong')+'">'
+      + (pass?'✅ 判定：正确':'❌ 判定：不正确')+'　用时 '+elapsed+'s'
+      + (timeout?' ⏰ 已超时自动提交':'')
+      + (pasteTries?'　⚠️ 尝试粘贴 '+pasteTries+' 次':'')
+      + (dailyHit?'<br>你报的是日常价，本题考核的是<b>到手价</b>。':'')
+      + '<div class="answer">正确内容：'+esc(expected)+'</div></div>';
+    mask.querySelector('#flavorFb').innerHTML=fb;
+    const saved = await writeRecord(stage,curSec,{
+      stage, item_id:d.id, item_name:d.name, answer, expected,
+      daily_price:d.daily_price, elapsed, timeout, paste:pasteTries
+    },pass,pass?100:0);
+    if(pass && saved && onDone) onDone();
+    mask.querySelector('#flavorSend').disabled=true;
+    const again=document.createElement('button');
+    again.className='btn btn-ghost'; again.textContent='再练一题'; again.style.marginTop='12px';
+    again.onclick=()=>{ mask.remove(); openFlavorModal(stage,onDone); };
+    mask.querySelector('#flavorFb').appendChild(again);
+  }
+  mask.querySelector('#flavorSend').onclick=doSubmit;
+  const close=()=>{ stopTimer(); mask.remove(); };
+  mask.querySelector('[data-x]').onclick=close;
+  mask.onclick=e=>{ if(e.target===mask) close(); };
 }
 
 /* 学后总结弹窗 */
