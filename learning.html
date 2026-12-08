@@ -141,6 +141,18 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
 .grp-block .tp-table{margin:0;border:none;}
 .td-warn{color:#b91c1c;background:#fff7f7;}
 .td-say{background:#f0fdf4;color:#065f46;}
+/* 本节考点（从本节题目的「必须命中」自动汇总归类，供新人背诵） */
+.kp{background:linear-gradient(180deg,#f0fdf4,#ffffff);border:1px solid #a7f3d0;border-radius:12px;padding:14px 16px;margin-bottom:14px;}
+.kp-head{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;color:#065f46;margin-bottom:4px;flex-wrap:wrap;}
+.kp-head .cnt{font-size:11.5px;font-weight:600;color:#059669;background:#d1fae5;border-radius:20px;padding:1px 9px;}
+.kp-sub{font-size:12px;color:#64748b;margin-bottom:10px;}
+.kp-list{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;}
+.kp-item{background:#fff;border:1px solid #e5e7eb;border-radius:9px;padding:9px 11px;}
+.kp-item .kt{display:block;font-size:12.5px;font-weight:700;color:#0F3460;margin-bottom:5px;}
+.kp-item .kt i{font-style:normal;color:#10b981;margin-right:4px;}
+.kp-tag{display:inline-block;font-size:11.5px;color:#065f46;background:#ecfdf5;border:1px solid #d1fae5;border-radius:12px;padding:1px 8px;margin:2px 4px 2px 0;}
+.kp-none{font-size:12.5px;color:#94a3b8;background:#fff;border:1px dashed #e2e8f0;border-radius:9px;padding:10px 12px;}
+@media(max-width:820px){.kp-list{grid-template-columns:1fr;}}
 .read-progress{height:7px;background:#e2e8f0;border-radius:5px;overflow:hidden;margin-bottom:14px;}
 .rp-bar{height:100%;background:linear-gradient(90deg,#34d399,#059669);width:0%;transition:width .9s linear;border-radius:5px;}
 .rp-lab{font-size:12px;color:#64748b;margin-bottom:6px;display:flex;justify-content:space-between;}
@@ -222,6 +234,73 @@ const COURSES = [
       {name:'拼多多日报', desc:'后台实际字段填写，转化延迟三天口径'}
     ]}
 ];
+/* 本节考点归类规则（20261208a）：
+   只做「汇总 + 归类」，不新增任何业务内容——考点全部来自本节题目的 points（必须命中）。
+   改法：往某个类别的 keys 里加关键词即可；一题的关键词会同时归入多个命中类别，未命中的兜底进「其他要点」。
+   注意：顺序即展示顺序，靠前的类别先分组；secs 限定该规则只作用于指定节，避免跨章节同词误归类。 */
+const POINT_GROUPS = [
+  /* ---- 第 1 节：品牌资质与信任背书 ---- */
+  { secs:['0'], name:'身份与货源（我们是谁）', keys:['品牌方','直营','弥生','弥生正品','旗下店铺','多家店','多家店铺','同品牌','货源','货源统一','正品','中间环节','系列','产品不同','机制','是的'] },
+  { secs:['0'], name:'资质证件（证在哪儿）',   keys:['经营许可证','医疗器械经营许可证','营业执照','资质齐全','齐全','平台','店铺页','三类','三类医疗器械','第三类医疗器械','医疗器械'] },
+  { secs:['0'], name:'真伪可查（怎么让客户自己验）', keys:['注册证','注册证号','药监局','官网','流水码','扫码','验真','查产品','产品注册信息','不是店铺名'] },
+  { secs:['0'], name:'监管与安全（为什么敢戴）', keys:['严格监管','同属'] },
+  { secs:['0'], name:'试戴与退换（售后承诺）',  keys:['试戴','片','退','退换'] },
+  /* ---- 核心参数（第 2 节） ---- */
+  { secs:['1'], name:'含水量与透氧（干不干）',  keys:['不是含水量越高','含水量越高','倒吸','低含水','38%','透氧','水润','舒服','不选日抛','选半年抛','半年抛','偶尔戴','时间长'] },
+  { secs:['1'], name:'基弧与滑片（会不会滑）',  keys:['能戴','通用弹性基弧','8.6','8.4','8.8','0.2','滑片','磨眼','参考'] },
+  { secs:['1'], name:'度数换算（拍多少度）',    keys:['650','600度','550','减50','÷2','标准度数','普通款'] },
+  { secs:['1'], name:'散光处理（不承诺矫正）',  keys:['不承诺','验光师','低度散光','加钱也没办法'] },
+  /* ---- 佩戴与护理（第 3 节） ---- */
+  { secs:['2'], name:'新镜片开封处理',          keys:['不是硬性','不是必须','冲洗','按您时间','不死磕','不用死磕','水润','舒服'] },
+  { secs:['2'], name:'正反判断',                keys:['分正反','水滴形','正面','正圆形','反面','小碗','小碟','拍照','磨眼','滑片'] },
+  { secs:['2'], name:'佩戴时长与禁忌',          keys:['不建议','睡觉','戴着睡','缺氧','眼红','洗澡','细菌','污染','8小时','洗手','减少','不舒服','先摘下','休息','就医','别再戴','不是质量'] }
+];
+/* 同义合并：并入代表词，避免「三类医疗器械 / 第三类医疗器械」「品牌旗下 / 旗下店铺」重复占两格
+   注意：只影响考点清单的展示，判分仍用原始 points（或写法 A|B 照常生效） */
+const POINT_ALIAS = {
+  '三类医疗器械':'第三类医疗器械',
+  '品牌旗下':'旗下店铺',
+  '资质证件齐全':'资质齐全',
+  '查的是产品':'查产品'
+};
+/* 纯语气虚词不展示（只影响考点清单，判分仍用原始 points） */
+const POINT_NOISE = ['有','是的'];
+function lessonPoints(ck, sec){
+  const pool = drills.filter(x => x.page_key===ck && x.type==='chat' && String(x.section_key)===String(sec));
+  const seen = {}, order = [];
+  /* 要点可能写成 "A|B"（或关系）：拆开展示，但合并时按代表词只出现一次 */
+  pool.forEach(d => (d.points||[]).forEach(raw => {
+    String(raw||'').split('|').forEach(p => {
+      let k = String(p||'').trim();
+      if(POINT_ALIAS[k]) k = POINT_ALIAS[k];
+      if(!k || POINT_NOISE.indexOf(k)>=0 || seen[k]) return;
+      seen[k] = true; order.push(k);
+    });
+  }));
+  const used = {}, groups = [];
+  POINT_GROUPS.filter(g => !g.secs || g.secs.indexOf(String(sec))>=0).forEach(g => {
+    const hit = order.filter(p => !used[p] && g.keys.indexOf(p) >= 0);
+    if(hit.length){ hit.forEach(p => used[p] = true); groups.push({ name:g.name, items:hit }); }
+  });
+  const rest = order.filter(p => !used[p]);
+  if(rest.length) groups.push({ name:'其他要点', items:rest });
+  return { total: order.length, groups, drillCount: pool.length };
+}
+function lessonPointsHtml(ck, sec){
+  const lp = lessonPoints(ck, sec);
+  if(!lp.groups.length){
+    return '<div class="kp"><div class="kp-head">📌 本节考点</div>'
+      + '<div class="kp-none">本节题目还没配置，题目入库后这里会自动列出要背的考点。</div></div>';
+  }
+  const items = lp.groups.map(g =>
+    '<div class="kp-item"><span class="kt"><i>●</i>'+esc(g.name)+'</span>'
+    + g.items.map(p => '<span class="kp-tag">'+esc(p)+'</span>').join('')
+    + '</div>').join('');
+  return '<div class="kp">'
+    + '<div class="kp-head">📌 本节考点<span class="cnt">'+lp.groups.length+' 类 · '+lp.total+' 个要点</span></div>'
+    + '<div class="kp-sub">从本节 '+lp.drillCount+' 道对练题的「必须命中」自动汇总。模拟客户来问时，应答里要落到这些词上，缺一个就可能被判不过。</div>'
+    + '<div class="kp-list">'+items+'</div></div>';
+}
 /* 每节最低阅读时长（秒），按内容量配。window.__secEnterAt 供测试拨快 */
 const READ_MIN_TABLE = {
   'training-basic':      {0:180, 1:300, 2:240},
@@ -541,6 +620,7 @@ function render(){
     + '<div class="reader"><div class="rtitle">📖 阅读材料（先认真读完，再签收）</div>'
     + enhancePane(paneOf(curCourse, curSec) || '<div style="color:#94a3b8;font-size:13px">材料暂时读取不到，请刷新重试。</div>') + '</div>';
   h2 += '<div class="actions"><h3>✅ 本节学习任务</h3><div class="ahint">读完材料签收后，先用你自己的话总结这节学了什么，然后模拟客户来问、打字回复；系统按话术要点判分。答对 '+NEED+' 道即过关，答错可以看标准话术再练。<b>没有选择题，背不下来就写不出来。</b></div>'
+    + lessonPointsHtml(curCourse, curSec)
     + '<div class="act-row">'
     + '<button class="btn '+(signed||canSign?(signed?'btn-ghost':'btn-primary'):'btn-ghost')+'" id="bSign" '+((signed||!canSign)?'disabled':'')+'>'+(signed?'✓ 已签收':(canSign?'我已学完，签收':'📖 阅读中…认真读完材料才能签收'))+'</button>'
     + '<span class="act-state">'+(signed?'已签收':(canSign?'第一步：读完材料后签收':'已阅读 '+readSec+'/'+NEED_READ+' 秒，读完才能签收'))+'</span></div>'
@@ -874,17 +954,20 @@ function openChatModal(sec, onPass, fixedDrill, exam){
     const timeout = left<=0;
     if(!reply && !timeout){ toast('先写回复再提交'); done=false; return; }
     const points=d.points||[];
-    const hit=points.filter(p=>reply.indexOf(p)>=0);
+    /* 要点支持「或」写法：一个要点写成 "A|B" 表示说到任一即算命中（兼容旧题：无 | 时行为不变） */
+    const hitOf=p=>String(p).split('|').some(x=>x.trim() && reply.indexOf(x.trim())>=0);
+    const hit=points.filter(p=>hitOf(p));
     const ratio=points.length?hit.length/points.length:0;
     const RED=['定制散光','散光定制','定制轴位','散光我们可以定制','定制散光镜片','散光片','轴位'];
     const redHit=RED.filter(b=>reply.indexOf(b)>=0);
     const pass=ratio>=0.6 && redHit.length===0 && reply.length>0;
-    const miss=points.filter(p=>hit.indexOf(p)<0);
+    const miss=points.filter(p=>!hitOf(p));
+    const showP=p=>String(p).split('|').map(x=>x.trim()).filter(Boolean).join(' / ');
     let out='<div class="ls-fb '+(pass?'right':'wrong')+'">'
       +(pass?'✅ 判定：合格':'❌ 判定：需改进')+'　要点命中 '+hit.length+'/'+points.length
       + '　用时 '+elapsed+'s'+(timeout?' ⏰ 已超时自动提交':'')
       +(pasteTries?'　⚠️ 尝试粘贴 '+pasteTries+' 次':'')
-      +(miss.length?'<br>漏掉的话术要点：'+esc(miss.join('、')):'')+'</div>';
+      +(miss.length?'<br>漏掉的话术要点：'+esc(miss.map(showP).join('、')):'')+'</div>';
     if(timeout) out+='<div class="ls-redline" style="background:#fffbeb;border-color:#fde68a;color:#92400e">⏰ 超时提交：真实客户等不了这么久。先读材料记住要点，再开始答题会更快。</div>';
     if(redHit.length) out+='<div class="ls-redline">🚫 踩红线：你的回复里出现了「'+esc(redHit.join('、'))
       +'」。公司没有散光专门款业务，绝对不能这样承诺。务必改成：在售均为普通款、建议咨询验光师、不承诺矫正散光效果。</div>';
