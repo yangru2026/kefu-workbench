@@ -129,6 +129,17 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
 .ls-std b{display:block;margin-bottom:6px;color:#047857;}
 .ls-redline{margin-top:10px;padding:10px 12px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;font-size:13px;color:#b91c1c;line-height:1.6;}
 .ls-x{float:right;cursor:pointer;color:#9ca3af;font-size:20px;line-height:1;border:0;background:none;}
+/* ★2026-12-09：答题前的「回答要求」提示卡 */
+.cr-modal{max-width:540px;}
+.cr-modal h3{margin:0 0 8px;font-size:18px;color:#065f46;}
+.cr-list{display:flex;flex-direction:column;gap:8px;margin:14px 0 6px;}
+.cr-i{display:flex;gap:9px;align-items:flex-start;background:#f8fafc;border:1px solid #eef2f7;
+  border-radius:9px;padding:9px 11px;font-size:13px;line-height:1.65;color:#334155;}
+.cr-i i{flex:none;width:19px;height:19px;border-radius:50%;background:#10b981;color:#fff;
+  font-style:normal;font-size:11.5px;font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:1px;}
+.cr-i b{color:#b45309;}
+.cr-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;}
+.cr-hint{font-size:12px;color:#94a3b8;}
 /* 阅读体验增强样式：分块折叠卡 / 重点标色 / 话术气泡 / 阅读进度条 */
 .grp-blocks{display:flex;flex-direction:column;gap:10px;}
 .grp-block{border:1px solid var(--border);border-radius:12px;background:#fff;overflow:hidden;}
@@ -1084,7 +1095,34 @@ function openExamFlow(){
 
 /* 场景对练弹窗（开放作答；限时 3 分钟，禁粘贴）。exam 非空 = 结业考核模式 */
 const CHAT_TIME_LIMIT = 180;
+/* ★2026-12-09（茹姐）：答题之前先弹「回答要求」，避免客服只回一句「有的/好的」敷衍。
+   每个课程 × 每节（结业考核按门算）在同一会话里只提示一次，不反复打断。 */
+function chatRulesKey(sec, exam){ return 'chat_rules_' + curCourse + '#' + (exam ? 'exam' : sec); }
+function chatRulesSeen(sec, exam){ try { return sessionStorage.getItem(chatRulesKey(sec, exam)) === '1'; } catch(e){ return false; } }
+function chatRulesMark(sec, exam){ try { sessionStorage.setItem(chatRulesKey(sec, exam), '1'); } catch(e){} }
+function showChatRules(sec, exam, go){
+  if(chatRulesSeen(sec, exam)){ go(); return; }
+  const needTxt = exam ? '结业考核共 5 道题、答对 4 题过关' : ('本节共 ' + chatNeed(curCourse, sec) + ' 道题，全部答对才算过关');
+  const mask = document.createElement('div');
+  mask.className = 'ls-mask';
+  mask.innerHTML = '<div class="ls-modal cr-modal">'
+    + '<h3>💬 答题前，先看 4 条要求</h3>'
+    + '<div class="ls-tip">' + needTxt + '。系统按<b>话术要点命中率</b>判分——一句话敷衍过去，过不了。</div>'
+    + '<div class="cr-list">'
+    + '<div class="cr-i"><i>1</i><span>按<b>真实发给客户的话</b>写完整：先给结论，再补一句让客户放心的理由。</span></div>'
+    + '<div class="cr-i"><i>2</i><span>不许只回「好的 / 有的 / 可以的 / 稍等」这类单词——<b>要点命中不到 60% 直接判不过</b>。</span></div>'
+    + '<div class="cr-i"><i>3</i><span>客户问什么就答什么：参数、政策、操作步骤要说清楚，<b>不要答非所问</b>。</span></div>'
+    + '<div class="cr-i"><i>4</i><span>限时 3 分钟、<b>不能粘贴</b>；答错会重新抽到，直到本节题库全部答对。</span></div>'
+    + '</div>'
+    + '<div class="cr-foot"><span class="cr-hint">本节只提示一次</span>'
+    + '<button class="btn btn-primary" id="crGo">明白了，开始答题</button></div></div>';
+  document.body.appendChild(mask);
+  mask.querySelector('#crGo').onclick = () => { chatRulesMark(sec, exam); mask.remove(); go(); };
+}
 function openChatModal(sec, onPass, fixedDrill, exam){
+  showChatRules(sec, exam, () => openChatModalGo(sec, onPass, fixedDrill, exam));
+}
+function openChatModalGo(sec, onPass, fixedDrill, exam){
   let d;
   if(exam){ d = fixedDrill; }
   else {
@@ -1104,11 +1142,11 @@ function openChatModal(sec, onPass, fixedDrill, exam){
     : '💬 场景过关（已过 '+passedNow+'/'+needNow+'，剩 '+Math.max(0, needNow-passedNow)+' 题）';
   const tip = exam
     ? '<div class="ls-tip">结业考核第 '+(exam.idx+1)+' 题，共 '+exam.total+' 题。<b>不能粘贴，限时 '+CHAT_TIME_LIMIT/60+' 分钟</b>。按要点命中率判分，答对 4 题本门课结业。</div>'
-    : '<div class="ls-tip">模拟客户来问，<b>没有选项、不能粘贴，限时 '+CHAT_TIME_LIMIT/60+' 分钟自己打字回复</b>。按要点命中率判分，<b>本节 '+needNow+' 道题全部答对才过关</b>；答错的题会被重新抽到，答错可看标准话术再练。</div>';
+    : '<div class="ls-tip">模拟客户来问，<b>没有选项、不能粘贴，限时 '+CHAT_TIME_LIMIT/60+' 分钟自己打字回复</b>。<b>别只回「有的 / 好的」这种一句话</b>——按要点命中率判分，命中不到 60% 判不过；本节 '+needNow+' 道题<b>全部答对才过关</b>，答错会重新抽到，可看标准话术再练。</div>';
   let html = '<div class="ls-modal"><button class="ls-x" data-x>×</button><h3>'+title
     + '　<span id="chatTimer" style="float:right;font-size:15px;color:#059669;font-variant-numeric:tabular-nums">⏱ '+CHAT_TIME_LIMIT+'s</span></h3>'
     + tip
-    + '<div style="font-size:12px;color:#9ca3af">场景：'+esc(d.stem)+'</div>'
+    + '<div style="font-size:12px;color:#9ca3af">场景：'+esc(String(d.stem||'').replace(/^场景[：:]\s*/,''))+'</div>'
     + '<div class="ls-customer">🧑 客户：'+esc(d.customer||'')+'</div>'
     + '<textarea class="ls-textarea" id="chatReply" placeholder="输入你打算发给客户的话…（禁止粘贴，请自己打字）"></textarea>'
     + '<div style="margin-top:14px;text-align:right"><button class="btn btn-primary" id="chatSend">提交回复</button></div>'
@@ -1142,7 +1180,9 @@ function openChatModal(sec, onPass, fixedDrill, exam){
     const ratio=points.length?hit.length/points.length:0;
     const RED=['定制散光','散光定制','定制轴位','散光我们可以定制','定制散光镜片','散光片','轴位'];
     const redHit=RED.filter(b=>reply.indexOf(b)>=0);
-    const pass=ratio>=0.6 && redHit.length===0 && reply.length>0;
+    /* ★2026-12-09：一句话敷衍（如「有的」「好的」）直接判不过，避免靠短句蒙要点 */
+    const tooShort = reply.replace(/\s/g, '').length < 8;
+    const pass = ratio >= 0.6 && redHit.length === 0 && reply.length > 0 && !tooShort;
     const miss=points.filter(p=>!hitOf(p));
     const showP=p=>String(p).split('|').map(x=>x.trim()).filter(Boolean).join(' / ');
     let out='<div class="ls-fb '+(pass?'right':'wrong')+'">'
@@ -1150,6 +1190,7 @@ function openChatModal(sec, onPass, fixedDrill, exam){
       + '　用时 '+elapsed+'s'+(timeout?' ⏰ 已超时自动提交':'')
       +(pasteTries?'　⚠️ 尝试粘贴 '+pasteTries+' 次':'')
       +(miss.length?'<br>漏掉的话术要点：'+esc(miss.map(showP).join('、')):'')+'</div>';
+    if(tooShort) out+='<div class="ls-redline" style="background:#fffbeb;border-color:#fde68a;color:#92400e">✂️ 回答过于简单（不足 8 个字）：真实接待只回「有的 / 好的」等于没答，客户会继续追问。要按上面标准话术完整回一句。</div>';
     if(timeout) out+='<div class="ls-redline" style="background:#fffbeb;border-color:#fde68a;color:#92400e">⏰ 超时提交：真实客户等不了这么久。先读材料记住要点，再开始答题会更快。</div>';
     if(redHit.length) out+='<div class="ls-redline">🚫 踩红线：你的回复里出现了「'+esc(redHit.join('、'))
       +'」。公司没有散光专门款业务，绝对不能这样承诺。务必改成：在售均为普通款、建议咨询验光师、不承诺矫正散光效果。</div>';
