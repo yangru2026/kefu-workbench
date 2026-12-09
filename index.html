@@ -6466,6 +6466,19 @@ const RK_GROUP_SHOPS = {
   '售前2组': ['抖音3店', '拼多多1店', '拼多多2店', '拼多多3店', '拼多多4店', '拼多多5店', '拼多多6店', '小红书弥生'],
   '售前3组': ['抖音2店', '抖音4店']
 };
+// ★ 2026-12-09 茹姐口径：售前1组做「客服排名 / 汇总客服个人数据 / 组数据」时，
+//   不算 4 家小体量店（京东弥生、抖音极氧、抖音YH、拼多多YH）；天猫极氧是绩效重点考核店，必须算。
+//   这 4 家店「只做单独的店铺数据展示」→ 按店看 / 店铺下拉 / 店铺达标总览 全部保留。
+//   因此把 RK_GROUP_SHOPS 的「双重身份」拆开：
+//     · RK_GROUP_SHOPS   = 展示口径（8 店），只用于 按店看标签顺序 / 店铺下拉 / 排序；
+//     · RK_RANK_SHOPS()  = 汇总口径（1组 4 店），只用于 按人看合计分母 / 个人排名 / 组数据。
+//   换句话说：分母变小（4 店），但店铺依然能单独看到。
+const RK_SMALL_SHOPS_G1 = ['京东弥生', '抖音极氧', '抖音YH', '拼多多YH'];
+function rkRankShops(g) {
+  const disp = RK_GROUP_SHOPS[g] || [];
+  if (g !== '售前1组') return disp;
+  return disp.filter(s => RK_SMALL_SHOPS_G1.indexOf(s) < 0);
+}
 // ★ 不参与排名的账号（临时支援/练手号），用户 2026-09-23 确认：「小雷（练手）是临时支援的，不用统计排名」
 //   必须「组名 + 客服名」成对匹配 —— 售前1组另有一位正式客服「小雷」，只按名字删会误伤。
 //   加人时照抄一行即可；想让某个人重新回到榜单，删掉对应行。
@@ -6818,7 +6831,7 @@ function rkAggPerson(rows) {
     if (!isNaN(resp) && resp > 0 && !isNaN(rec) && rec > 0) { o.respW += resp * rec; o.respN += rec; }
   });
   const out = Array.from(map.values()).map(o => {
-    const std = RK_GROUP_SHOPS[o.group] || [];
+    const std = rkRankShops(o.group);   // ★ 2026-12-09：1组按人看分母剔除4家小体量店
     const has = Array.from(o.shops);
     // 标准店里当天没有数据记录的（含完全缺失 / 休息）
     const miss = std.filter(sh => has.indexOf(sh) < 0);
@@ -6839,7 +6852,7 @@ function rkAggPerson(rows) {
   //   保证「本组应统计的每个人都出现在榜上」，不会因为没数据而消失。
   const seenGroups = new Set(out.map(r => r.group));
   seenGroups.forEach(g => {
-    const std = RK_GROUP_SHOPS[g] || [];
+    const std = rkRankShops(g);          // ★ 2026-12-09：1组按人看分母剔除4家小体量店
     if (!std.length) return;
     const have = new Set(out.filter(r => r.group === g).map(r => r.name));
     rows.forEach(r => {
@@ -6879,8 +6892,10 @@ function rkCurrentRows() {
   //   （某人的某个标准店没数据 → 该店视为 0，不参与加权，但分母照算）
   if (rkGroupBy === 'person') {
     rows = rows.filter(r => {
-      const std = RK_GROUP_SHOPS[r.group_name];
-      if (!std) return true;                       // 未登记标准店的组：原样保留
+      // ★ 2026-12-09：按人看只按「汇总口径」过滤 —— 1组剔除4家小体量店，
+      //   这些店的数据不进个人排名/个人汇总；但它们仍会在「按店看」里单独展示。
+      const std = rkRankShops(r.group_name);
+      if (!std.length) return true;                // 未登记标准店的组：原样保留
       return std.indexOf(r.shop_name) >= 0;
     });
   }
@@ -6973,6 +6988,12 @@ function rkTargetMonthRows() {
   rows = rows.filter(function(r){ return !RK_EXCLUDE_STAFF.some(function(x){
     return x.group === r.group_name && x.name === String(r.staff_name || '').trim(); }); });
   if (rkGroup) rows = rows.filter(function(r){ return r.group_name === rkGroup; });
+  // ★ 2026-12-09：个人达标诊断属「汇总客服个人数据」→ 1组剔除4家小体量店（它们只在按店看单独展示）
+  rows = rows.filter(function(r){
+    const rk = rkRankShops(r.group_name);
+    if (!rk.length) return true;
+    return rk.indexOf(r.shop_name) >= 0;
+  });
   return rows;
 }
 // 某店的转化率目标（0 = 不考核）
@@ -7972,9 +7993,9 @@ function rkRenderTiles(raw) {
   //  · 点某个人 → 切成「他一个人的 4 个指标值」（一块一个指标）
   // ══════════════════════════════════════════════════════════════
   const people = rkAggPerson(raw);
-  const std = RK_GROUP_SHOPS[rkGroup] || [];
+  const std = rkRankShops(rkGroup);   // ★ 2026-12-09：口径文案跟随「汇总口径」（1组4店）
   const scope = std.length
-    ? '口径：本组 ' + std.length + ' 个店合计'
+    ? '口径：本组 ' + std.length + ' 个店合计（小体量店仅按店看单独展示）'
     : '口径：本组全部店铺合计';
   const curName = (rkPersonFocus && people.some(p => p.name === rkPersonFocus)) ? rkPersonFocus : '';
 
@@ -8132,7 +8153,7 @@ function rkRenderTable(rows, M) {
       if (r.group !== curGroupKey) {
         curGroupKey = r.group;
         const n = rows.filter(x => x.group === curGroupKey).length;
-        const std = RK_GROUP_SHOPS[curGroupKey] || [];
+        const std = rkRankShops(curGroupKey);   // ★ 2026-12-09：1组按人看口径剔除4家小体量店
         const scope = std.length
           ? '　<span class="rk-sub">本组合计口径 = 全部 ' + std.length + ' 个店（' + std.map(rkEsc).join('、') + '）</span>'
           : '';
