@@ -506,6 +506,15 @@ async function checkAuth(){
   return true;
 }
 
+/* ★2026-12-09（茹姐）：题库里有两道不能给学员做的题，先在学员端屏蔽（库里没动，无写入权限）：
+   ① 181a4dfa「客户问医疗器械注册证与安全性」——标准话术里的「注册人也查得到」是自动补的，她从没说过；
+   ② ab9646b5「你们证号多少 我自己查查」——标准话术里证号还是占位「××」，学员照着念等于教错。
+   她补了真实证号 / 确认要恢复时，把这个 id 从数组里删掉即可。 */
+const DRILL_BLOCK_IDS = [
+  '181a4dfa-140f-4d10-ad55-23383216e345',
+  'ab9646b5-6f68-498b-ab65-70db162d698d'
+];
+
 async function loadData(){
   const keys = COURSES.map(c=>c.key);
   const [pgs, dr, rec, fl] = await Promise.all([
@@ -516,7 +525,11 @@ async function loadData(){
   ]);
   if(pgs.error){ $('maskDesc').textContent='学习材料加载失败：'+pgs.error.message; return false; }
   (pgs.data||[]).forEach(p => { panesByCourse[p.key] = parsePanes(p.html||''); });
-  drills = dr.data || [];
+  /* ★2026-12-09（茹姐）：题库里有两道不能给学员做的题，先在学员端屏蔽（库里没动，无写入权限）：
+     ① 181a4dfa「客户问医疗器械注册证与安全性」——标准话术里的「注册人也查得到」是自动补的，她从没说过；
+     ② ab9646b5「你们证号多少 我自己查查」——标准话术里证号还是占位「××」，学员照着念等于教错。
+     她补了真实证号 / 确认要恢复时，把上面 DRILL_BLOCK_IDS 里的 id 删掉即可。 */
+  drills = (dr.data || []).filter(d => DRILL_BLOCK_IDS.indexOf(String(d.id)) < 0);
   myRecords = rec.data || [];
   flavorItems = fl.data || [];
   if(fl.error) console.warn('花色记忆内容暂未配置：', fl.error.message);
@@ -1195,7 +1208,8 @@ function openChatModalGo(sec, onPass, fixedDrill, exam){
     if(redHit.length) out+='<div class="ls-redline">🚫 踩红线：你的回复里出现了「'+esc(redHit.join('、'))
       +'」。公司没有散光专门款业务，绝对不能这样承诺。务必改成：在售均为普通款、建议咨询验光师、不承诺矫正散光效果。</div>';
     out+='<div class="ls-std"><b>📖 标准话术（对照学习）</b>'+esc(d.standard||'')+'</div>'
-      +(d.explain?'<div style="margin-top:10px;font-size:12.5px;color:#6b7280">💡 '+esc(d.explain)+'</div>':'');
+      +(d.explain && !/原表未填|待补|优化备注/.test(d.explain)
+          ? '<div style="margin-top:10px;font-size:12.5px;color:#6b7280">💡 '+esc(d.explain)+'</div>' : '');
     const fb=mask.querySelector('#chatFb'); fb.innerHTML=out;
     await writeRecord(exam?'exam_q':'chat', exam?'exam':sec, { drill_id:d.id, stem:d.stem, customer:d.customer, reply, hit, miss, redline:redHit,
       elapsed, timeout, paste:pasteTries }, pass, Math.round(ratio*100));
