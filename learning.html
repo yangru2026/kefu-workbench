@@ -516,6 +516,11 @@ function parsePanes(html){
   const out = {};
   try {
     const doc = new DOMParser().parseFromString(html, 'text/html');
+    /* ★2026-12-09（茹姐）：「一句话记住：400度以下…半年抛1盒=1片」讲的是度数与规格，
+       属于「核心参数」节，不该出现在「品牌资质与信任背书」里 → 渲染时剔掉这段 callout */
+    doc.querySelectorAll('.tp-callout').forEach(el => {
+      if (/400\s*度以下直接按自身度数选/.test(el.textContent || '')) el.remove();
+    });
     doc.querySelectorAll('.tp-pane[data-tp-pane]').forEach(p => {
       p.querySelectorAll('[style]').forEach(el => {
         if(/display\s*:\s*none/.test(el.getAttribute('style')||'')) el.style.display='';
