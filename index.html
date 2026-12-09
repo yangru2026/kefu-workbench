@@ -3913,7 +3913,8 @@ body {
 
   <!-- ===== 新人自学（所有客服可见，独立学习页，按顺序解锁） ===== -->
   <div class="page" id="page-learning" style="padding:0;overflow:hidden;flex-direction:column;">
-    <iframe id="learning-iframe" src="about:blank" data-src="learning.html?v=20261208a" style="flex:1;border:none;width:100%;"></iframe>
+    <!-- ⚠️ 每次改 learning.html 必须把 ?v= 一起改（否则浏览器/SW 一直用旧缓存，页面看不到更新） -->
+    <iframe id="learning-iframe" src="about:blank" data-src="learning.html?v=20261209d" style="flex:1;border:none;width:100%;"></iframe>
   </div>
 
   <!-- ===== 自学进度看板（仅管理员，培训自学系统一期） ===== -->
