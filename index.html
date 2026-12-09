@@ -6787,9 +6787,14 @@ function rkAggByShop(rows, byShop) {
     // ★ 2026-12-05 改口径：响应时间改为「按接待量加权平均」，与数据表/主管表一致
     //   = SUMPRODUCT(接待量,响应)/SUM(接待量)。权重=reception(接待量)，无接待量则跳过。
     //   （原 2026-09-23 是等权平均，现按茹姐新口径改为加权）
+    // ★ 2026-12-09 修复（茹姐反馈「工作台平响数据没有」）：排名 JSON 里**没有 reception 字段**，
+    //   旧逻辑 rec 恒为 NaN → 加权条件永不成立 → 响应一律 null。
+    //   改为兜底权重：接待量 → 询单量 → 1（等权），只要有 response_time 就一定出数。
     const resp = rkNum(r.response_time);
-    const rec = rkNum(r.reception);
-    if (!isNaN(resp) && resp > 0 && !isNaN(rec) && rec > 0) { o.respW += resp * rec; o.respN += rec; }
+    let rec = rkNum(r.reception);
+    if (isNaN(rec) || rec <= 0) rec = rkNum(r.inquiry);
+    if (isNaN(rec) || rec <= 0) rec = 1;
+    if (!isNaN(resp) && resp > 0) { o.respW += resp * rec; o.respN += rec; }
   });
   return Array.from(map.values()).map(o => ({
     group: o.group, name: o.name, shop: o.shop,
@@ -6826,9 +6831,12 @@ function rkAggPerson(rows) {
     o._rows.push(r);          // ★ 留着原始行，满意度按「好评/差评条数」合计后再算
     // ★ 2026-12-05 改口径：跨店响应改为「按接待量加权平均」，与数据表/主管表一致
     //   = SUMPRODUCT(接待量,响应)/SUM(接待量)。权重=reception(接待量)。
+    // ★ 2026-12-09 修复：JSON 无 reception → 兜底 询单量 → 1（等权），否则响应恒空。
     const resp = rkNum(r.response_time);
-    const rec = rkNum(r.reception);
-    if (!isNaN(resp) && resp > 0 && !isNaN(rec) && rec > 0) { o.respW += resp * rec; o.respN += rec; }
+    let rec = rkNum(r.reception);
+    if (isNaN(rec) || rec <= 0) rec = rkNum(r.inquiry);
+    if (isNaN(rec) || rec <= 0) rec = 1;
+    if (!isNaN(resp) && resp > 0) { o.respW += resp * rec; o.respN += rec; }
   });
   const out = Array.from(map.values()).map(o => {
     const std = rkRankShops(o.group);   // ★ 2026-12-09：1组按人看分母剔除4家小体量店
