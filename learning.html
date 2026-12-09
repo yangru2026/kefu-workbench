@@ -956,14 +956,14 @@ function render(){
   const rpPct = Math.min(100, Math.round(readSec / NEED_READ * 100));
   const fNotes = floatNotesC(curCourse, curSec);
   /* ★2026-12-09：重点浮动条——滚动时自动切到「当前正在读的那条重点」，同时兼作防挂机提示。
-     主管开「自由浏览」时也要显示（它是阅读辅助，不是计时器），只有已签收才收起。 */
-  const kpFloatHtml = (fNotes.length && !signed)
+     已签收 / 主管自由浏览时也要显示（它是阅读辅助，不是计时器），所以不按 signed 隐藏。 */
+  const kpFloatHtml = fNotes.length
     ? '<div class="kpf" id="kpFloat">'
       + '<span class="kpf-i" id="kpfIdx">1/'+fNotes.length+'</span>'
       + '<span class="kpf-n" id="kpfName">'+esc(fNotes[0].name||'本节重点')+'</span>'
       + '<span class="kpf-t" id="kpfText">'+esc((fNotes[0].lines&&fNotes[0].lines[0])||fNotes[0].say||'')+'</span>'
       + '<span class="kpf-d" id="kpfDots">'+fNotes.map((_,i)=>'<i class="'+(i===0?'on':'')+'"></i>').join('')+'</span>'
-      + '<span class="kpf-s" id="kpfState">● 计时中</span>'
+      + '<span class="kpf-s" id="kpfState">'+(signed?'✓ 已签收':(freeMode?'● 自由浏览':'● 计时中'))+'</span>'
       + '</div>'
     : '';
   /* ★2026-12-09 排版：阅读材料在上（默认只露首屏，点「展开全文」看完整版），
@@ -1010,14 +1010,15 @@ function render(){
   initKpFloat(curCourse, curSec, NEED_READ);
   markAct();
 
-  if(!signed){
+  /* 计时常驻：未签收时累计有效阅读；已签收/自由浏览时只驱动重点条轮转 */
+  {
     if(window.__readTick) clearInterval(window.__readTick);
     const t0 = Date.now();
     window.__readTick = setInterval(()=>{
       const btn = document.getElementById('bSign');
       if(!btn){ if(window.__readTick) clearInterval(window.__readTick); window.__readTick=null; return; }
-      /* 自由浏览 / 已读满但还没签收：不累计进度，但重点条照样按时间往下轮 */
-      if(freeMode || canSign){
+      /* 已签收 / 自由浏览 / 已读满：不计进度，但重点条照样按时间往下轮 */
+      if(signed || freeMode || canSign){
         if(window.__kpTime) window.__kpTime(Math.round((Date.now()-t0)/1000));
         return;
       }
