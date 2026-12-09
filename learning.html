@@ -506,14 +506,62 @@ async function checkAuth(){
   return true;
 }
 
-/* ★2026-12-09（茹姐）：题库里有两道不能给学员做的题，先在学员端屏蔽（库里没动，无写入权限）：
-   ① 181a4dfa「客户问医疗器械注册证与安全性」——标准话术里的「注册人也查得到」是自动补的，她从没说过；
-   ② ab9646b5「你们证号多少 我自己查查」——标准话术里证号还是占位「××」，学员照着念等于教错。
-   她补了真实证号 / 确认要恢复时，把这个 id 从数组里删掉即可。 */
-const DRILL_BLOCK_IDS = [
-  '181a4dfa-140f-4d10-ad55-23383216e345',
-  'ab9646b5-6f68-498b-ab65-70db162d698d'
+/* ★2026-12-09（茹姐）：「第 1 节 · 资质与信任」的过关题，严格按她飞书问答题库「06 资质与信任」的
+   11 条原题原答案同步（题面＝客户原话，答案＝她的参考答案），不再用历史扩写/补全出来的题。
+   她的表更新后，改这个数组即可（顺序＝表格编号）。 */
+const SECTION0_FIXED = [
+  { q:'是正品吗',
+    a:'宝宝放心，我们是弥生品牌方旗舰店直营，全是正品。产品有国家药监局注册证，官网能查到，还支持试戴 1 片，不合适包退换的。',
+    p:['品牌方','直营','注册证','试戴'] },
+  { q:'你们是官方店吗',
+    a:'我们是弥生品牌方直营，可以放心购买。',
+    p:['品牌方','直营'] },
+  { q:'我看好多店都卖弥生 哪个是真的',
+    a:'那些店也是品牌旗下店铺，只是主卖的产品不一样，货源统一，都是弥生正品。',
+    p:['品牌旗下','货源统一','正品'] },
+  { q:'怎么证明是正品 别是假的',
+    a:'产品有国家药监局注册证号，官网能查到，我把证照发您看。',
+    p:['注册证号','官网','证照'] },
+  { q:'有防伪码吗',
+    a:'宝宝您放心。产品包装上有国家药监局注册证号，您上药监局官网就能查到。',
+    p:['包装','注册证号','药监局'] },
+  { q:'你们有证吗',
+    a:'有的宝，《医疗器械经营许可证》资质齐全，产品也都有国家药监局注册证号。',
+    p:['经营许可证','资质齐全','注册证号'] },
+  { q:'你们证号多少 我自己查查',
+    a:'注册证号是 ××，在药监局官网输入就能查到',
+    p:['注册证号','药监局'] },
+  { q:'拆了还能退吗',
+    a:'支持拆封试戴 1 片，不合适可以换货或退货。只能试 1 片，有不舒服的情况记得及时取下停止佩戴，并保留镜片联系我们哦～',
+    p:['试戴','换货|退货','保留镜片'] },
+  { q:'安全吗，会不会伤眼',
+    a:'美瞳就是彩色隐形眼镜，属第三类医疗器械，和人工心脏瓣膜同属严格监管范畴，佩戴安全安心的。',
+    p:['第三类医疗器械','严格监管'] },
+  { q:'为什么都是弥生，价格差异这么大',
+    a:'宝宝，各店主卖系列和产品不同，机制也是不同的哟',
+    p:['主卖系列|主卖产品','机制'] },
+  { q:'你们家和弥生电子专卖店的区别是什么',
+    a:'宝子～我们是弥生品牌方，旗下有多家店铺，各店只是主卖产品不同，全部货源统一，均为【弥生正品】。～～资质证件齐全，每盒美瞳都有专属批次流水码可以核验真伪，品质售后所有店铺都是一致，请放心～～',
+    p:['品牌方','货源统一','流水码'] }
 ];
+
+/* 用她的原表整节覆盖第 0 节：旧题（含历史扩写）全部不加载 */
+function applySection0Fixed(list){
+  const fixed = SECTION0_FIXED.map((x, i) => ({
+    id: 'fix0-' + (i + 1),
+    page_key: 'training-basic',
+    section_key: '0',
+    type: 'chat',
+    stem: '',                    // 她的表只有「客户原话」，没有额外场景说明，留空不显示
+    customer: x.q,
+    standard: x.a,
+    points: x.p,
+    explain: '',
+    active: true,
+    sort_order: i + 1
+  }));
+  return (list || []).filter(d => !(d.page_key === 'training-basic' && String(d.section_key) === '0')).concat(fixed);
+}
 
 async function loadData(){
   const keys = COURSES.map(c=>c.key);
@@ -525,11 +573,9 @@ async function loadData(){
   ]);
   if(pgs.error){ $('maskDesc').textContent='学习材料加载失败：'+pgs.error.message; return false; }
   (pgs.data||[]).forEach(p => { panesByCourse[p.key] = parsePanes(p.html||''); });
-  /* ★2026-12-09（茹姐）：题库里有两道不能给学员做的题，先在学员端屏蔽（库里没动，无写入权限）：
-     ① 181a4dfa「客户问医疗器械注册证与安全性」——标准话术里的「注册人也查得到」是自动补的，她从没说过；
-     ② ab9646b5「你们证号多少 我自己查查」——标准话术里证号还是占位「××」，学员照着念等于教错。
-     她补了真实证号 / 确认要恢复时，把上面 DRILL_BLOCK_IDS 里的 id 删掉即可。 */
-  drills = (dr.data || []).filter(d => DRILL_BLOCK_IDS.indexOf(String(d.id)) < 0);
+  /* ★2026-12-09（茹姐）：第 1 节「资质与信任」按她的飞书原表整节重建（11 题），
+     历史扩写/自动补全的题不再进学员端。见 SECTION0_FIXED。 */
+  drills = applySection0Fixed(dr.data || []);
   myRecords = rec.data || [];
   flavorItems = fl.data || [];
   if(fl.error) console.warn('花色记忆内容暂未配置：', fl.error.message);
@@ -1159,7 +1205,7 @@ function openChatModalGo(sec, onPass, fixedDrill, exam){
   let html = '<div class="ls-modal"><button class="ls-x" data-x>×</button><h3>'+title
     + '　<span id="chatTimer" style="float:right;font-size:15px;color:#059669;font-variant-numeric:tabular-nums">⏱ '+CHAT_TIME_LIMIT+'s</span></h3>'
     + tip
-    + '<div style="font-size:12px;color:#9ca3af">场景：'+esc(String(d.stem||'').replace(/^场景[：:]\s*/,''))+'</div>'
+    + (String(d.stem || '').trim() ? '<div style="font-size:12px;color:#9ca3af">场景：'+esc(String(d.stem||'').replace(/^场景[：:]\s*/,''))+'</div>' : '')
     + '<div class="ls-customer">🧑 客户：'+esc(d.customer||'')+'</div>'
     + '<textarea class="ls-textarea" id="chatReply" placeholder="输入你打算发给客户的话…（禁止粘贴，请自己打字）"></textarea>'
     + '<div style="margin-top:14px;text-align:right"><button class="btn btn-primary" id="chatSend">提交回复</button></div>'
