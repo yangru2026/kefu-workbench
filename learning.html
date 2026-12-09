@@ -512,37 +512,37 @@ async function checkAuth(){
 const SECTION0_FIXED = [
   { q:'是正品吗',
     a:'宝宝放心，我们是弥生品牌方旗舰店直营，全是正品。产品有国家药监局注册证，官网能查到，还支持试戴 1 片，不合适包退换的。',
-    p:['品牌方','直营','注册证','试戴'] },
+    p:['品牌方|官方|直营|旗舰店|厂家|自己的店|自家','注册证|药监|资质|证号|备案|许可证','试戴|退换|包退|换货|能退|拆封'] },
   { q:'你们是官方店吗',
     a:'我们是弥生品牌方直营，可以放心购买。',
-    p:['品牌方','直营'] },
+    p:['品牌方|官方|直营|旗舰店|厂家|自己的店|自家'] },
   { q:'我看好多店都卖弥生 哪个是真的',
     a:'那些店也是品牌旗下店铺，只是主卖的产品不一样，货源统一，都是弥生正品。',
-    p:['品牌旗下','货源统一','正品'] },
+    p:['品牌旗下|同品牌|同一个品牌|一家|都是我们的|自家店|同源','货源统一|货源一样|同一个货源|统一|同一批','正品|真品|正货|真的'] },
   { q:'怎么证明是正品 别是假的',
     a:'产品有国家药监局注册证号，官网能查到，我把证照发您看。',
-    p:['注册证号','官网','证照'] },
+    p:['注册证|药监|资质|备案|证号|许可证','官网|网站|自己查|网上查','证照|证件|资质照片|发您看|发你'] },
   { q:'有防伪码吗',
     a:'宝宝您放心。产品包装上有国家药监局注册证号，您上药监局官网就能查到。',
-    p:['包装','注册证号','药监局'] },
+    p:['包装|盒子|盒身|外壳','注册证|药监|资质|证号|许可证','查|验|官网'] },
   { q:'你们有证吗',
     a:'有的宝，《医疗器械经营许可证》资质齐全，产品也都有国家药监局注册证号。',
-    p:['经营许可证','资质齐全','注册证号'] },
+    p:['经营许可证|许可证|资质|证照|证件','资质齐全|齐全|都有|都有证','注册证|药监|证号'] },
   { q:'你们证号多少 我自己查查',
     a:'注册证号是 ××，在药监局官网输入就能查到',
-    p:['注册证号','药监局'] },
+    p:['注册证|证号|注册号','药监|官网|网站|自己查'] },
   { q:'拆了还能退吗',
     a:'支持拆封试戴 1 片，不合适可以换货或退货。只能试 1 片，有不舒服的情况记得及时取下停止佩戴，并保留镜片联系我们哦～',
-    p:['试戴','换货|退货','保留镜片'] },
+    p:['试戴|拆封|开封|拆开|试一片','换货|退货|退换|包退|能换|能退|退','保留|留着|别丢|不要丢|别扔'] },
   { q:'安全吗，会不会伤眼',
     a:'美瞳就是彩色隐形眼镜，属第三类医疗器械，和人工心脏瓣膜同属严格监管范畴，佩戴安全安心的。',
-    p:['第三类医疗器械','严格监管'] },
+    p:['第三类|三类|医疗器械','监管|严格|药监|合规|国家管'] },
   { q:'为什么都是弥生，价格差异这么大',
     a:'宝宝，各店主卖系列和产品不同，机制也是不同的哟',
-    p:['主卖系列|主卖产品','机制'] },
+    p:['主卖|系列|产品不同|款式不同|花色不同','机制|活动|政策|优惠不同|价格不同'] },
   { q:'你们家和弥生电子专卖店的区别是什么',
     a:'宝子～我们是弥生品牌方，旗下有多家店铺，各店只是主卖产品不同，全部货源统一，均为【弥生正品】。～～资质证件齐全，每盒美瞳都有专属批次流水码可以核验真伪，品质售后所有店铺都是一致，请放心～～',
-    p:['品牌方','货源统一','流水码'] }
+    p:['品牌方|官方|直营|旗舰店|自己的店','货源统一|来源一样|同一个货源|同源|统一','流水码|批次|防伪|验真|溯源码'] }
 ];
 
 /* 用她的原表整节覆盖第 0 节：旧题（含历史扩写）全部不加载 */
@@ -722,11 +722,19 @@ function secStatusC(ck, sec){
 function writeRecord(action, sec, payload, passed, score){
   const row = { user_id:uid, user_name:uname, page_key:curCourse, section_key:String(sec), action,
                 payload:payload||null, passed:!!passed, score:(score==null?null:score) };
-  return sb.from('learning_records').insert([row]).then(r=>{
-    if(r.error){ toast('记录保存失败：'+r.error.message); return false; }
+  /* ★2026-12-09：sb 为空（库没加载/断网）时 sb.from 会同步抛错。
+     原来一抛就把后面的反馈按钮、进度刷新全跳过，学生会卡在这一题。改成兜底先记本地。 */
+  try {
+    return sb.from('learning_records').insert([row]).then(r=>{
+      if(r.error){ toast('记录保存失败：'+r.error.message); return false; }
+      myRecords.push(Object.assign({id:null,created_at:new Date().toISOString()}, row));
+      return true;
+    }).catch(e=>{ toast('记录保存失败'); console.error(e); return false; });
+  } catch(e) {
+    console.error('写记录异常（本地暂存）', e);
     myRecords.push(Object.assign({id:null,created_at:new Date().toISOString()}, row));
-    return true;
-  }).catch(e=>{ toast('记录保存失败'); console.error(e); return false; });
+    return Promise.resolve(false);
+  }
 }
 
 function enterKey(sec){ return curCourse + '#' + sec; }
@@ -1166,10 +1174,10 @@ function showChatRules(sec, exam, go){
   mask.className = 'ls-mask';
   mask.innerHTML = '<div class="ls-modal cr-modal">'
     + '<h3>💬 答题前，先看 4 条要求</h3>'
-    + '<div class="ls-tip">' + needTxt + '。系统按<b>话术要点命中率</b>判分——一句话敷衍过去，过不了。</div>'
+    + '<div class="ls-tip">' + needTxt + '。系统<b>按意思判分</b>：说法不同没关系，关键意思说到就行；一句话敷衍过不了。</div>'
     + '<div class="cr-list">'
     + '<div class="cr-i"><i>1</i><span>按<b>真实发给客户的话</b>写完整：先给结论，再补一句让客户放心的理由。</span></div>'
-    + '<div class="cr-i"><i>2</i><span>不许只回「好的 / 有的 / 可以的 / 稍等」这类单词——<b>要点命中不到 60% 直接判不过</b>。</span></div>'
+    + '<div class="cr-i"><i>2</i><span>不许只回「好的 / 有的 / 可以的 / 稍等」这类单词——<b>没说到关键意思，一样判不过</b>。</span></div>'
     + '<div class="cr-i"><i>3</i><span>客户问什么就答什么：参数、政策、操作步骤要说清楚，<b>不要答非所问</b>。</span></div>'
     + '<div class="cr-i"><i>4</i><span>限时 3 分钟、<b>不能粘贴</b>；答错会重新抽到，直到本节题库全部答对。</span></div>'
     + '</div>'
@@ -1200,8 +1208,8 @@ function openChatModalGo(sec, onPass, fixedDrill, exam){
   const title = exam ? '🏁 结业考核（'+(exam.idx+1)+'/'+exam.total+'）'
     : '💬 场景过关（已过 '+passedNow+'/'+needNow+'，剩 '+Math.max(0, needNow-passedNow)+' 题）';
   const tip = exam
-    ? '<div class="ls-tip">结业考核第 '+(exam.idx+1)+' 题，共 '+exam.total+' 题。<b>不能粘贴，限时 '+CHAT_TIME_LIMIT/60+' 分钟</b>。按要点命中率判分，答对 4 题本门课结业。</div>'
-    : '<div class="ls-tip">模拟客户来问，<b>没有选项、不能粘贴，限时 '+CHAT_TIME_LIMIT/60+' 分钟自己打字回复</b>。<b>别只回「有的 / 好的」这种一句话</b>——按要点命中率判分，命中不到 60% 判不过；本节 '+needNow+' 道题<b>全部答对才过关</b>，答错会重新抽到，可看标准话术再练。</div>';
+    ? '<div class="ls-tip">结业考核第 '+(exam.idx+1)+' 题，共 '+exam.total+' 题。<b>不能粘贴，限时 '+CHAT_TIME_LIMIT/60+' 分钟</b>。按意思判分，答对 4 题本门课结业。</div>'
+    : '<div class="ls-tip">模拟客户来问，<b>没有选项、不能粘贴，限时 '+CHAT_TIME_LIMIT/60+' 分钟自己打字回复</b>。<b>别只回「有的 / 好的」这种一句话</b>——<b>按意思判分</b>，说法不同也算过，只回一句话判不过；本节 '+needNow+' 道题<b>全部答对才过关</b>，答错会重新抽到，可看标准话术再练。</div>';
   let html = '<div class="ls-modal"><button class="ls-x" data-x>×</button><h3>'+title
     + '　<span id="chatTimer" style="float:right;font-size:15px;color:#059669;font-variant-numeric:tabular-nums">⏱ '+CHAT_TIME_LIMIT+'s</span></h3>'
     + tip
@@ -1233,26 +1241,53 @@ function openChatModalGo(sec, onPass, fixedDrill, exam){
     const timeout = left<=0;
     if(!reply && !timeout){ toast('先写回复再提交'); done=false; return; }
     const points=d.points||[];
-    /* 要点支持「或」写法：一个要点写成 "A|B" 表示说到任一即算命中（兼容旧题：无 | 时行为不变） */
-    const hitOf=p=>String(p).split('|').some(x=>x.trim() && reply.indexOf(x.trim())>=0);
-    const hit=points.filter(p=>hitOf(p));
-    const ratio=points.length?hit.length/points.length:0;
+    /* ★2026-12-09（茹姐）：「正确答案太死板，意思差不多其实也行」→ 判分从「逐字抠关键词」改成「看意思」：
+       ① 同义词组：一个要点写成 "A|B|C"，说到任一说法即命中；
+       ② 模糊命中：要点 ≥3 字时，允许 80% 的字出现在回复里（不要求连在一起）；
+       ③ 语义兜底：与标准话术的 2-gram 相似度 ≥0.40 且至少说到 1 个要点，也判过。
+       仍然拦住：不足 8 字的敷衍、踩红线（散光定制类）。 */
+    const norm = s => String(s==null?'':s).replace(/[\s，。！？、；：""''（）()【】\[\]~～…\-—_.!?,;:《》]/g,'');
+    const replyN = norm(reply);
+    const covers = a => {
+      if(!a) return false;
+      if(a.length <= 2) return replyN.indexOf(a) >= 0;
+      const chars = Array.from(new Set(a.split('')));
+      return chars.filter(ch => replyN.indexOf(ch) >= 0).length / chars.length >= 0.8;
+    };
+    const hitOf = p => String(p).split('|').some(x => { const a = norm(x); return !!a && (replyN.indexOf(a) >= 0 || covers(a)); });
+    const hit = points.filter(hitOf);
+    const ratio = points.length ? hit.length / points.length : 0;
+    const bigrams = s => { const r=[]; for(let i=0;i<s.length-1;i++) r.push(s.slice(i,i+2)); return r; };
+    const dice = (A,B) => {
+      if(!A.length || !B.length) return 0;
+      const m=new Map(); A.forEach(x=>m.set(x,(m.get(x)||0)+1));
+      let inter=0; B.forEach(x=>{ const c=m.get(x)||0; if(c>0){ inter++; m.set(x,c-1); } });
+      return 2*inter/(A.length+B.length);
+    };
+    const sim = dice(bigrams(replyN), bigrams(norm(d.standard||'')));
     const RED=['定制散光','散光定制','定制轴位','散光我们可以定制','定制散光镜片','散光片','轴位'];
     const redHit=RED.filter(b=>reply.indexOf(b)>=0);
-    /* ★2026-12-09：一句话敷衍（如「有的」「好的」）直接判不过，避免靠短句蒙要点 */
+    /* 旧题在 explain 里写了【命中即判错】的反向说法（如「绝对正品|假一赔十」），一并生效 */
+    const negSeg = (/【命中即判错】([^【]+)/.exec(d.explain || '') || [])[1] || '';
+    const negHit = negSeg.split('|').map(x=>x.trim()).filter(Boolean).filter(b=>reply.indexOf(b)>=0);
+    /* 一句话敷衍（如「有的」「好的」）直接判不过，避免靠短句蒙要点 */
     const tooShort = reply.replace(/\s/g, '').length < 8;
-    const pass = ratio >= 0.6 && redHit.length === 0 && reply.length > 0 && !tooShort;
+    const bySim = sim >= 0.40 && hit.length >= 1;
+    const pass = (ratio >= 0.5 || bySim) && redHit.length === 0 && negHit.length === 0 && reply.length > 0 && !tooShort;
     const miss=points.filter(p=>!hitOf(p));
-    const showP=p=>String(p).split('|').map(x=>x.trim()).filter(Boolean).join(' / ');
+    const showP=p=>String(p).split('|').map(x=>x.trim()).filter(Boolean)[0] || '';
     let out='<div class="ls-fb '+(pass?'right':'wrong')+'">'
-      +(pass?'✅ 判定：合格':'❌ 判定：需改进')+'　要点命中 '+hit.length+'/'+points.length
+      +(pass?'✅ 判定：合格':'❌ 判定：需改进')+'　要点覆盖 '+hit.length+'/'+points.length
+      + (pass && ratio < 0.5 ? '（意思到位）' : '')
       + '　用时 '+elapsed+'s'+(timeout?' ⏰ 已超时自动提交':'')
       +(pasteTries?'　⚠️ 尝试粘贴 '+pasteTries+' 次':'')
-      +(miss.length?'<br>漏掉的话术要点：'+esc(miss.map(showP).join('、')):'')+'</div>';
+      +(miss.length && !pass?'<br>还能补上的点：'+esc(miss.map(showP).join('、')):'')+'</div>';
     if(tooShort) out+='<div class="ls-redline" style="background:#fffbeb;border-color:#fde68a;color:#92400e">✂️ 回答过于简单（不足 8 个字）：真实接待只回「有的 / 好的」等于没答，客户会继续追问。要按上面标准话术完整回一句。</div>';
     if(timeout) out+='<div class="ls-redline" style="background:#fffbeb;border-color:#fde68a;color:#92400e">⏰ 超时提交：真实客户等不了这么久。先读材料记住要点，再开始答题会更快。</div>';
     if(redHit.length) out+='<div class="ls-redline">🚫 踩红线：你的回复里出现了「'+esc(redHit.join('、'))
       +'」。公司没有散光专门款业务，绝对不能这样承诺。务必改成：在售均为普通款、建议咨询验光师、不承诺矫正散光效果。</div>';
+    if(negHit.length) out+='<div class="ls-redline" style="background:#fffbeb;border-color:#fde68a;color:#92400e">⚠️ 这几种说法不建议用：'
+      +esc(negHit.join('、'))+'。空口保证反而减分，换成正面的证据（注册证可查 / 支持试戴退换）更有说服力。</div>';
     out+='<div class="ls-std"><b>📖 标准话术（对照学习）</b>'+esc(d.standard||'')+'</div>'
       +(d.explain && !/原表未填|待补|优化备注/.test(d.explain)
           ? '<div style="margin-top:10px;font-size:12.5px;color:#6b7280">💡 '+esc(d.explain)+'</div>' : '');
