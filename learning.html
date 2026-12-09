@@ -764,9 +764,8 @@ function render(){
   const canSign = signed || readSec >= NEED_READ || freeMode;
   const showRp = !signed && readSec < NEED_READ && !freeMode;
   const rpPct = Math.min(100, Math.round(readSec / NEED_READ * 100));
-  /* ★2026-12-09 排版调整：先把「考点速记」顶到材料上方（一眼看到重点），
-     阅读材料默认只露首屏、点「展开全文」看完整版 */
-  h2 += lessonPointsHtml(curCourse, curSec);
+  /* ★2026-12-09 排版：阅读材料在上（默认只露首屏，点「展开全文」看完整版），
+     考点速记在下（材料读完后接着背） */
   h2 += (showRp
     ? '<div class="rp-lab"><span>📖 阅读进度（读满 '+Math.round(NEED_READ/60)+' 分钟即可签收）</span><span id="rpTime">'+Math.floor((NEED_READ-readSec)/60)+' 分 '+((NEED_READ-readSec)%60)+' 秒</span></div>'
       + '<div class="read-progress"><div class="rp-bar" id="rpBar" style="width:'+rpPct+'%"></div></div>'
@@ -775,7 +774,8 @@ function render(){
     + '<span class="rfold" id="rdFold">展开全文 ▾</span></div>'
     + '<div class="rbody" id="rdBody">'
     + enhancePane(paneOf(curCourse, curSec) || '<div style="color:#94a3b8;font-size:13px">材料暂时读取不到，请刷新重试。</div>') + '</div></div>';
-  h2 += '<div class="actions"><h3>✅ 本节学习任务</h3><div class="ahint">先看上面的考点速记，再签收、写总结，最后模拟客户打字作答。本节题库共 '+NEED+' 道，<b>全部答对才算过关</b>，答错会再抽到。<b>没有选择题，背不下来就写不出来。</b></div>'
+  h2 += lessonPointsHtml(curCourse, curSec);
+  h2 += '<div class="actions"><h3>✅ 本节学习任务</h3><div class="ahint">读完材料、看完考点速记，再签收、写总结，最后模拟客户打字作答。本节题库共 '+NEED+' 道，<b>全部答对才算过关</b>，答错会再抽到。<b>没有选择题，背不下来就写不出来。</b></div>'
     + '<div class="act-row">'
     + '<button class="btn '+(signed||canSign?(signed?'btn-ghost':'btn-primary'):'btn-ghost')+'" id="bSign" '+((signed||!canSign)?'disabled':'')+'>'+(signed?'✓ 已签收':(canSign?'我已学完，签收':'📖 阅读中…认真读完材料才能签收'))+'</button>'
     + '<span class="act-state">'+(signed?'已签收':(canSign?'第一步：读完材料后签收':'已阅读 '+readSec+'/'+NEED_READ+' 秒，读完才能签收'))+'</span></div>'
