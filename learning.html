@@ -190,6 +190,23 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
 .read-progress{height:7px;background:#e2e8f0;border-radius:5px;overflow:hidden;margin-bottom:14px;}
 .rp-bar{height:100%;background:linear-gradient(90deg,#34d399,#059669);width:0%;transition:width .9s linear;border-radius:5px;}
 .rp-lab{font-size:12px;color:#64748b;margin-bottom:6px;display:flex;justify-content:space-between;}
+/* ★2026-12-09：阅读时「重点浮动条」——随滚动动态切换当前重点；同时是防挂机提示（页面静止就变橙暂停） */
+.kpf{position:sticky;top:56px;z-index:18;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  background:linear-gradient(90deg,#ecfdf5,#ffffff 72%);border:1px solid #a7f3d0;border-radius:12px;
+  padding:8px 12px;margin:0 0 12px;box-shadow:0 6px 18px rgba(16,185,129,.12);
+  transition:box-shadow .25s,transform .25s,background .25s,border-color .25s;}
+.kpf.pop{box-shadow:0 10px 28px rgba(16,185,129,.32);transform:translateY(-2px);}
+.kpf .kpf-i{flex:none;font-size:11px;font-weight:800;color:#fff;background:#10b981;border-radius:20px;padding:2px 9px;
+  font-variant-numeric:tabular-nums;transition:background .25s;}
+.kpf .kpf-n{font-size:12.5px;font-weight:800;color:#065f46;white-space:nowrap;}
+.kpf .kpf-t{flex:1;min-width:160px;font-size:12px;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.kpf .kpf-d{display:flex;gap:5px;flex:none;}
+.kpf .kpf-d i{width:7px;height:7px;border-radius:50%;background:#d1fae5;display:block;transition:.2s;}
+.kpf .kpf-d i.on{background:#059669;transform:scale(1.35);}
+.kpf .kpf-s{flex:none;font-size:11px;border-radius:20px;padding:2px 8px;background:#d1fae5;color:#047857;font-weight:700;}
+.kpf.pause{background:linear-gradient(90deg,#fff7ed,#fff);border-color:#fed7aa;}
+.kpf.pause .kpf-i{background:#f59e0b;} .kpf.pause .kpf-s{background:#ffedd5;color:#b45309;}
+@media(max-width:860px){.kpf .kpf-t{display:none;}}
 /* ★2026-12-09：材料默认只看首屏（约 540px），点「展开全文」看完整版，避免几千字糊成一片看不到重点 */
 .reader .rtitle{display:flex;align-items:center;justify-content:space-between;gap:10px;}
 .reader .rfold{font-size:11.5px;font-weight:700;color:#fff;background:#10b981;padding:4px 11px;border-radius:20px;cursor:pointer;white-space:nowrap;}
@@ -455,6 +472,93 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&am
 function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2200); }
 
 var __secEnterAt = {};   // key: courseKey + '#' + sec
+
+/* ★2026-12-09（茹姐）：「学习的时候要防止屏幕不动敷衍」——阅读时长不再按「挂机时间」算，
+   只统计「有真实动作」的有效阅读：滚轮/滚动/鼠标移动/按键/点击都算动作，
+   连续静止超过 IDLE_MS（20 秒）就暂停计时并提示，动一下自动恢复。
+   进度用 __readAcc 累计，跨 render 不丢；window.__readAcc 供测试直接拨快。 */
+var __readAcc = {};       // key: courseKey + '#' + sec → 累计有效秒数
+var __lastAct = 0;        // 最后一次真实动作的时间戳
+var __actBound = false;
+const IDLE_MS = 20000;
+function markAct(){ __lastAct = Date.now(); }
+function bindActOnce(){
+  if(__actBound) return;
+  __actBound = true;
+  ['scroll','wheel','touchmove','mousemove','keydown','click','selectionchange'].forEach(t=>{
+    window.addEventListener(t, markAct, { passive:true, capture:true });
+  });
+  document.addEventListener('visibilitychange', markAct);
+}
+function readAccC(ek){
+  bindActOnce();
+  if(__readAcc[ek]==null) __readAcc[ek] = 0;
+  return __readAcc[ek];
+}
+/* 有效阅读中：页面在前台 + 20 秒内有动作 */
+function isActiveReading(){
+  return document.visibilityState==='visible' && (Date.now()-__lastAct) <= IDLE_MS;
+}
+/* 本节「浮动重点」条目：优先用干货速记（LESSON_NOTES），没有就退化成考点分组 */
+function floatNotesC(ck, sec){
+  const n = LESSON_NOTES[ck+'#'+sec];
+  if(n && n.length) return n;
+  const lp = lessonPoints(ck, sec);
+  return (lp.groups||[]).map(g=>({ name:g.name, lines:[(g.items||[]).slice(0,6).join('、')] }));
+}
+/* 重点浮动条：滚动时跟着当前读到位置切换；不滚也会按「有效阅读时间」自动往下轮，
+   页面一静止就停住（所以它同时也是「有没有在认真看」的提示）。 */
+function initKpFloat(ck, sec, needRead){
+  if(window.__kpScroll){ window.removeEventListener('scroll', window.__kpScroll); window.__kpScroll=null; }
+  window.__kpTime = null;
+  const bar = document.getElementById('kpFloat');
+  if(!bar) return;
+  const notes = floatNotesC(ck, sec);
+  if(!notes.length){ bar.style.display='none'; return; }
+  let cur = -1;
+  const apply = i => {
+    i = Math.min(notes.length-1, Math.max(0, i|0));
+    if(i===cur) return;
+    cur = i;
+    const n = notes[i] || {};
+    const nm=$('kpfName'), tx=$('kpfText'), ix=$('kpfIdx'), dots=document.querySelectorAll('#kpfDots i');
+    if(nm) nm.textContent = n.name || '';
+    if(tx) tx.textContent = (n.lines && n.lines[0]) || n.say || '';
+    if(ix) ix.textContent = (i+1)+'/'+notes.length;
+    dots.forEach((d,k)=>d.classList.toggle('on', k===i));
+    bar.classList.add('pop');
+    setTimeout(()=>bar.classList.remove('pop'), 320);
+  };
+  /* 材料够高 → 滚动说了算；材料不足一屏 → 按有效阅读时间轮转。
+     两者不能同时驱动，否则会互相覆盖（滚回去一秒又被时间推走）。 */
+  const canScroll = ()=>{
+    const b = document.getElementById('readerBox');
+    return !!b && b.getBoundingClientRect().height >= window.innerHeight*0.8;
+  };
+  const upd = ()=>{
+    /* 进度按「阅读材料」本身算：材料顶部进入视口 140px 处为 0，材料底部露出为 1 */
+    if(!canScroll()) return;
+    let p = 0;
+    const r = document.getElementById('readerBox').getBoundingClientRect();
+    const start = (window.scrollY||0) + r.top - 140;
+    const span = Math.max(120, r.height - 120);
+    p = ((window.scrollY||0) - start) / span;
+    p = Math.min(1, Math.max(0, p));
+    apply(Math.floor(p*notes.length));
+  };
+  /* 计时驱动：每条重点平均分到一段有效阅读时间 */
+  const step = Math.max(15, Math.round((needRead||180)/notes.length));
+  window.__kpTime = sec => { if(!canScroll()) apply(Math.floor(sec/step)); };
+  window.__kpScroll = upd;
+  window.addEventListener('scroll', upd, { passive:true });
+  upd();
+}
+function setKpfPause(paused){
+  const bar = document.getElementById('kpFloat'); if(!bar) return;
+  const s = document.getElementById('kpfState');
+  bar.classList.toggle('pause', !!paused);
+  if(s) s.textContent = paused ? '⏸ 页面静止' : '● 计时中';
+}
 
 /* ===== 视频讲解（20261203a）：每节配 AI 图文讲解视频，存自建 storage ===== */
 var VIDEO_BASE = 'https://114-55-96-76.sslip.io/storage/v1/object/public/videos/';
@@ -817,6 +921,8 @@ function render(){
   }
 
   // 主区
+  if(window.__kpScroll){ window.removeEventListener('scroll', window.__kpScroll); window.__kpScroll=null; }
+  window.__kpTime = null;
   if(String(curSec)==='exam'){ renderExam(); return; }
   if(isFlavorSec(curCourse,curSec)){ renderFlavorSection(); return; }
   if(courseDoneCnt(curCourse)===C.secs.length){ renderGrad(); return; }
@@ -843,16 +949,29 @@ function render(){
     + node(noDrills ? '场景过关（题目待主管提供）' : '场景过关 '+Math.min(passCnt,NEED)+'/'+NEED, quizPass || (noDrills&&signed&&summarized), signed&&summarized&&!(quizPass||noDrills))+'</div></div>';
   const NEED_READ = readMinC(curCourse, curSec);
   const ek = enterKey(curSec);
-  const readSec = __secEnterAt[ek] ? Math.round((Date.now()-__secEnterAt[ek])/1000) : 0;
+  /* ★2026-12-09：读的是「有效阅读秒数」（有动作才计时），不是挂机时长 */
+  const readSec = readAccC(ek);
   const canSign = signed || readSec >= NEED_READ || freeMode;
   const showRp = !signed && readSec < NEED_READ && !freeMode;
   const rpPct = Math.min(100, Math.round(readSec / NEED_READ * 100));
+  const fNotes = floatNotesC(curCourse, curSec);
+  /* ★2026-12-09：重点浮动条——滚动时自动切到「当前正在读的那条重点」，同时兼作防挂机提示 */
+  const kpFloatHtml = (fNotes.length && !signed && !freeMode)
+    ? '<div class="kpf" id="kpFloat">'
+      + '<span class="kpf-i" id="kpfIdx">1/'+fNotes.length+'</span>'
+      + '<span class="kpf-n" id="kpfName">'+esc(fNotes[0].name||'本节重点')+'</span>'
+      + '<span class="kpf-t" id="kpfText">'+esc((fNotes[0].lines&&fNotes[0].lines[0])||fNotes[0].say||'')+'</span>'
+      + '<span class="kpf-d" id="kpfDots">'+fNotes.map((_,i)=>'<i class="'+(i===0?'on':'')+'"></i>').join('')+'</span>'
+      + '<span class="kpf-s" id="kpfState">● 计时中</span>'
+      + '</div>'
+    : '';
   /* ★2026-12-09 排版：阅读材料在上（默认只露首屏，点「展开全文」看完整版），
      考点速记在下（材料读完后接着背） */
   h2 += (showRp
-    ? '<div class="rp-lab"><span>📖 阅读进度（读满 '+Math.round(NEED_READ/60)+' 分钟即可签收）</span><span id="rpTime">'+Math.floor((NEED_READ-readSec)/60)+' 分 '+((NEED_READ-readSec)%60)+' 秒</span></div>'
+    ? '<div class="rp-lab"><span>📖 有效阅读（读满 '+Math.round(NEED_READ/60)+' 分钟即可签收 · 页面静止暂停计时）</span><span id="rpTime">'+Math.floor((NEED_READ-readSec)/60)+' 分 '+((NEED_READ-readSec)%60)+' 秒</span></div>'
       + '<div class="read-progress"><div class="rp-bar" id="rpBar" style="width:'+rpPct+'%"></div></div>'
     : '')
+    + kpFloatHtml
     + '<div class="reader" id="readerBox"><div class="rtitle"><span>📖 阅读材料（先认真读完，再签收）</span>'
     + '<span class="rfold" id="rdFold">展开全文 ▾</span></div>'
     + '<div class="rbody" id="rdBody">'
@@ -861,7 +980,7 @@ function render(){
   h2 += '<div class="actions"><h3>✅ 本节学习任务</h3><div class="ahint">读完材料、看完考点速记，再签收、写总结，最后模拟客户打字作答。本节题库共 '+NEED+' 道，<b>全部答对才算过关</b>，答错会再抽到。<b>没有选择题，背不下来就写不出来。</b></div>'
     + '<div class="act-row">'
     + '<button class="btn '+(signed||canSign?(signed?'btn-ghost':'btn-primary'):'btn-ghost')+'" id="bSign" '+((signed||!canSign)?'disabled':'')+'>'+(signed?'✓ 已签收':(canSign?'我已学完，签收':'📖 阅读中…认真读完材料才能签收'))+'</button>'
-    + '<span class="act-state">'+(signed?'已签收':(canSign?'第一步：读完材料后签收':'已阅读 '+readSec+'/'+NEED_READ+' 秒，读完才能签收'))+'</span></div>'
+    + '<span class="act-state">'+(signed?'已签收':(canSign?'第一步：读完材料后签收':'已有效阅读 '+readSec+'/'+NEED_READ+' 秒，读完才能签收'))+'</span></div>'
     + '<div class="act-row" style="margin-top:12px">'
     + '<button class="btn '+(summarized?'btn-ghost':((signed||freeMode)?'btn-primary':'btn-ghost'))+'" id="bSummary" '+((!signed&&!summarized&&!freeMode)?'disabled':'')+'>'+(summarized?'✓ 学后总结已提交':'📝 写学后总结')+'</button>'
     + '<span class="act-state">'+(summarized?'总结已提交（主管可在看板查看）':((signed||freeMode)?'第二步：用自己的话总结本节要点（自由浏览可跳过）':'需先签收'))+'</span></div>'
@@ -886,12 +1005,27 @@ function render(){
     });
   })();
 
+  /* ★2026-12-09：重点浮动条跟滚动联动（切节/重渲染先解绑上一次的监听，避免叠加） */
+  initKpFloat(curCourse, curSec, NEED_READ);
+  markAct();
+
   if(!signed && !canSign){
     if(window.__readTick) clearInterval(window.__readTick);
     window.__readTick = setInterval(()=>{
       const btn = document.getElementById('bSign');
       if(!btn){ if(window.__readTick) clearInterval(window.__readTick); window.__readTick=null; return; }
-      const el2 = Math.round((Date.now()-(__secEnterAt[ek]||Date.now()))/1000);
+      /* 页面静止 / 切到后台 → 暂停累加，提示动一下 */
+      if(!isActiveReading()){
+        setKpfPause(true);
+        btn.textContent = '⏸ 页面静止，滚一下材料继续计时';
+        const tl0 = document.getElementById('rpTime');
+        if(tl0) tl0.textContent = '⏸ 计时暂停';
+        return;
+      }
+      setKpfPause(false);
+      __readAcc[ek] = (__readAcc[ek]||0) + 1;
+      const el2 = __readAcc[ek];
+      if(window.__kpTime) window.__kpTime(el2);   // 重点按有效阅读时间自动往下轮
       if(el2 >= NEED_READ){
         if(window.__readTick) clearInterval(window.__readTick); window.__readTick=null;
         btn.disabled=false; btn.className='btn btn-primary'; btn.textContent='我已学完，签收';
@@ -909,7 +1043,7 @@ function render(){
 
   $('bSign').onclick = async ()=>{
     if(!signed){
-      const readSeconds = Math.round((Date.now()-(__secEnterAt[ek]||Date.now()))/1000);
+      const readSeconds = readAccC(ek);
       const ok = await writeRecord('sign', curSec, { name:s.name, readSeconds }, true, null);
       if(!ok) return;
       toast('已签收，接下来写学后总结'); render();
