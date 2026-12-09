@@ -6653,6 +6653,9 @@ function rkReload(manual) {
 function rkBuildDates() {
   const shopsByDay = new Map(), staffByDay = new Map();
   rkAllRows.forEach(r => {
+    // ★ 2026-12-09：区间店（得物弥生/京东弥生）是「一段区间」的合计、不是某一天的数据，
+    //   不能算进「每天几家店已更新」，否则会把数据完整度算错。
+    if (r.range) return;
     const d = String(r.work_date || '').slice(0, 10);
     if (!d) return;
     if (!shopsByDay.has(d)) { shopsByDay.set(d, new Set()); staffByDay.set(d, new Set()); }
@@ -6879,7 +6882,9 @@ function rkCurrentRows() {
   if (!rkAllRows.length) return [];
   let rows;
   if (rkView === 'day') {
-    rows = rkAllRows.filter(r => String(r.work_date).slice(0, 10) === rkDate);
+    // ★ 2026-12-09：区间店（得物/京东 按 1-6 区间导出）只在「月累计 / 按店看」展示，
+    //   它们的数字是整段区间合计，不能塞进某一天。
+    rows = rkAllRows.filter(r => !r.range && String(r.work_date).slice(0, 10) === rkDate);
   } else {
     // 月累计：本月月初 → 最新可用日
     const mono = rkDate ? rkDate.slice(0, 7) : '';
@@ -7473,7 +7478,9 @@ function rkRenderFilterBar() {
   const shopSel = document.getElementById('rk-shop-select');
   if (shopSel) {
     const pool = rkGroupBy === 'shop'
-      ? rkAllRows.filter(r => !rkDate || String(r.work_date).slice(0, 10) === rkDate)
+      ? rkAllRows.filter(r => rkView === 'month'
+          ? true
+          : (!r.range && (!rkDate || String(r.work_date).slice(0, 10) === rkDate)))
       : rkAllRows;
     const names = [];
     // ★ 2026-09-23：店铺下拉必须与排名口径一致 —— 只列「本组标准负责店」，
