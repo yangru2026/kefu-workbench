@@ -1315,9 +1315,12 @@ function openChatModalGo(sec, onPass, fixedDrill, exam){
     const totalNeed = chatNeed(curCourse, sec);
     const remainCnt = Math.max(0, totalNeed - nowPass);
     const tip = document.createElement('div');
-    tip.style.cssText='margin-top:10px;font-size:13px;color:'+(remainCnt===0?'#059669':'#64748b');
-    tip.textContent = remainCnt===0 ? '🎉 本节题库已全部答对（'+nowPass+'/'+totalNeed+'），可以继续练或关闭进入下一节。'
-      : (pass?'👍 这题过了，已答对 '+nowPass+'/'+totalNeed+'，还剩 '+remainCnt+' 道未过。':'看一遍标准话术，点下面再练一题；答错的题会被重新抽到。');
+    /* ★2026-12-09：先判这题过没过，再谈题库进度。全过后复练答错时不能说「已全部答对」。 */
+    tip.style.cssText='margin-top:10px;font-size:13px;color:'+(pass&&remainCnt===0?'#059669':'#64748b');
+    tip.textContent = !pass
+      ? '看一遍标准话术，点下面再练一题；答错的题会被重新抽到。'+(remainCnt>0?'还剩 '+remainCnt+' 道未过。':'（本节题都已答对过，这次是复练。）')
+      : (remainCnt===0 ? '🎉 本节题库已全部答对（'+nowPass+'/'+totalNeed+'），可以继续练或关闭进入下一节。'
+        : '👍 这题过了，已答对 '+nowPass+'/'+totalNeed+'，还剩 '+remainCnt+' 道未过。');
     fb.appendChild(tip);
     const again=document.createElement('button');
     again.className='btn btn-ghost'; again.textContent='再练一题'; again.style.marginTop='12px';
