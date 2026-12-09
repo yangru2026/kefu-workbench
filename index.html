@@ -6784,17 +6784,13 @@ function rkAggByShop(rows, byShop) {
     o.sales += Number(r.sales) || 0;
     if (r.shop_name) o.shops.add(r.shop_name);
     o._rows.push(r);          // ★ 留着原始行，满意度按「好评/差评条数」合计后再算
-    // ★ 2026-12-05 改口径：响应时间改为「按接待量加权平均」，与数据表/主管表一致
-    //   = SUMPRODUCT(接待量,响应)/SUM(接待量)。权重=reception(接待量)，无接待量则跳过。
-    //   （原 2026-09-23 是等权平均，现按茹姐新口径改为加权）
-    // ★ 2026-12-09 修复（茹姐反馈「工作台平响数据没有」）：排名 JSON 里**没有 reception 字段**，
-    //   旧逻辑 rec 恒为 NaN → 加权条件永不成立 → 响应一律 null。
-    //   改为兜底权重：接待量 → 询单量 → 1（等权），只要有 response_time 就一定出数。
+    // ★ 响应/平响口径（定稿，茹姐 2026-09-23 原话）：「响应不是按询单加权的，就是按我的数据源的响应，
+    //   多店铺跨平台的话，就是用平均值公式计算」→ **各店算术平均（等权，不乘任何权重）**。
+    //   ⚠️ 2026-12-05 曾误改成「按接待量加权」并读 r.reception；排名 JSON 根本没有 reception 字段
+    //      → 权重恒 NaN → 响应一律 null（2026-12-09 茹姐反馈「工作台平响数据没有」就是这个原因）。
+    //   不要再改回加权，也不要读 reception。
     const resp = rkNum(r.response_time);
-    let rec = rkNum(r.reception);
-    if (isNaN(rec) || rec <= 0) rec = rkNum(r.inquiry);
-    if (isNaN(rec) || rec <= 0) rec = 1;
-    if (!isNaN(resp) && resp > 0) { o.respW += resp * rec; o.respN += rec; }
+    if (!isNaN(resp) && resp > 0) { o.respW += resp; o.respN += 1; }
   });
   return Array.from(map.values()).map(o => ({
     group: o.group, name: o.name, shop: o.shop,
@@ -6829,14 +6825,9 @@ function rkAggPerson(rows) {
     o.sales += Number(r.sales) || 0;
     if (r.shop_name) o.shops.add(r.shop_name);
     o._rows.push(r);          // ★ 留着原始行，满意度按「好评/差评条数」合计后再算
-    // ★ 2026-12-05 改口径：跨店响应改为「按接待量加权平均」，与数据表/主管表一致
-    //   = SUMPRODUCT(接待量,响应)/SUM(接待量)。权重=reception(接待量)。
-    // ★ 2026-12-09 修复：JSON 无 reception → 兜底 询单量 → 1（等权），否则响应恒空。
+    // ★ 跨店响应 = 各店算术平均（等权），口径同 rkAggByShop；不读 reception、不按接待量加权。
     const resp = rkNum(r.response_time);
-    let rec = rkNum(r.reception);
-    if (isNaN(rec) || rec <= 0) rec = rkNum(r.inquiry);
-    if (isNaN(rec) || rec <= 0) rec = 1;
-    if (!isNaN(resp) && resp > 0) { o.respW += resp * rec; o.respN += rec; }
+    if (!isNaN(resp) && resp > 0) { o.respW += resp; o.respN += 1; }
   });
   const out = Array.from(map.values()).map(o => {
     const std = rkRankShops(o.group);   // ★ 2026-12-09：1组按人看分母剔除4家小体量店
