@@ -4044,6 +4044,12 @@ body {
         <button class="rk-seg-btn" data-groupby="person" title="按客服分组，看每个人的综合表现">按人看</button>
         <button class="rk-seg-btn active" data-groupby="shop" title="按店铺分组，看每个店里谁做得最好">按店看</button>
       </div>
+      <div class="rk-seg" id="rk-platform-seg" title="多平台接待的组，按平台收窄排名范围">
+        <button class="rk-seg-btn active" data-platform="">全部平台</button>
+        <button class="rk-seg-btn" data-platform="douyin">抖音</button>
+        <button class="rk-seg-btn" data-platform="tmall">天猫</button>
+        <button class="rk-seg-btn" data-platform="pdd">拼多多</button>
+      </div>
       <select id="rk-shop-select" class="rk-shopsel" onchange="rkSetShopFocus(this.value)" title="只看某一家店"></select>
       <label class="rk-split" id="rk-split-label" title="不勾选：一个客服一行（各店合计）；勾选：一个客服在每个店各占一行，看单店表现">
         <input type="checkbox" id="rk-byshop" checked onchange="rkSetByShop(this.checked)"> 按店拆分
@@ -5436,6 +5442,7 @@ let rkLastFull = '';         // 最近一个「数据回齐」的日期
 let rkByShop = true;         // 是否按店铺拆行（默认 true：一个客服 × 一个店一行，能看清单店表现）
 let rkGroupBy = 'shop';      // 分组维度：person=按客服（A/B/C 组） / shop=按店铺（店名分组，店内排名）
 let rkShopFocus = '';        // 按店分组时，聚焦的店铺（'' = 全部）
+let rkPlatform = '';         // 平台筛选：''=全部 / douyin=抖音 / tmall=天猫 / pdd=拼多多（茹姐 2026-12-08）
 
 async function loadConfig() {
   try {
@@ -6484,6 +6491,17 @@ function rkRankShops(g) {
   if (g !== '售前1组') return disp;
   return disp.filter(s => RK_SMALL_SHOPS_G1.indexOf(s) < 0);
 }
+// ★ 2026-12-08 茹姐：多平台接待的组可按平台收窄排名。按店铺名判定所属平台。
+//   注意只认「抖音/天猫/拼多多」三类；快手/京东/小红书/得物等平台没有按钮，
+//   点「全部平台」时照常显示，不会被这三个平台按钮收窄掉。
+function rkPlatformOfShop(shop) {
+  const s = String(shop || '');
+  if (s.indexOf('抖音') >= 0) return 'douyin';
+  if (s.indexOf('天猫') >= 0) return 'tmall';
+  if (s.indexOf('拼多多') >= 0) return 'pdd';
+  return '';
+}
+const RK_PLATFORM_LABEL = { '': '全部平台', douyin: '仅抖音', tmall: '仅天猫', pdd: '仅拼多多' };
 // ★ 不参与排名的账号（临时支援/练手号），用户 2026-09-23 确认：「小雷（练手）是临时支援的，不用统计排名」
 //   必须「组名 + 客服名」成对匹配 —— 售前1组另有一位正式客服「小雷」，只按名字删会误伤。
 //   加人时照抄一行即可；想让某个人重新回到榜单，删掉对应行。
@@ -6718,6 +6736,12 @@ function rkSetView(v) { rkView = v; rkRender(); }
 function rkSetGroup(g) { rkGroup = g; rkRender(); }
 // 只聚焦某一家店（'' = 全部店铺）
 function rkSetShopFocus(v) { rkShopFocus = v || ''; rkRender(); }
+// 平台筛选切换：收窄到某平台；若当前聚焦的店不属于新平台则清空聚焦
+function rkSetPlatform(v) {
+  rkPlatform = v || '';
+  if (rkShopFocus && rkPlatformOfShop(rkShopFocus) !== rkPlatform) rkShopFocus = '';
+  rkRender();
+}
 
 function rkSetByShop(v) { rkByShop = !!v; rkRender(); }
 // 分组维度：person=按客服（A/B/C 组） / shop=按店铺（店名分组，店内排名）
@@ -6908,6 +6932,12 @@ function rkCurrentRows() {
       return std.indexOf(r.shop_name) >= 0;
     });
   }
+  // ★ 2026-12-08 平台收窄（放在按人看考核店过滤之后）：
+  //   · 按人看：上面已按 rkRankShops 剔除一组小体量店，这里再按平台收窄，
+  //     因此一组抖音只剩抖音1店、二组抖音只剩抖音3店；抖音YH/抖音极氧不进汇总；
+  //   · 按店看：上面没有 rkRankShops 过滤，这里只按平台收窄，
+  //     抖音YH/抖音极氧等小体量店仍可按店单独查看。
+  if (rkPlatform) rows = rows.filter(r => rkPlatformOfShop(r.shop_name) === rkPlatform);
   // 只看某一家店
   if (rkShopFocus) rows = rows.filter(r => r.shop_name === rkShopFocus);
   return rows;
@@ -7466,6 +7496,9 @@ function rkRenderFilterBar() {
   const gb = document.getElementById('rk-groupby-seg');
   if (gb) gb.querySelectorAll('.rk-seg-btn').forEach(b =>
     b.classList.toggle('active', b.dataset.groupby === rkGroupBy));
+  const ps = document.getElementById('rk-platform-seg');
+  if (ps) ps.querySelectorAll('.rk-seg-btn').forEach(b =>
+    b.classList.toggle('active', (b.dataset.platform || '') === rkPlatform));
   // 按店看时「按店拆分」强制勾选且不可取消
   const cb = document.getElementById('rk-byshop');
   if (cb) {
@@ -7595,6 +7628,7 @@ function rkRenderMeta(raw, rows) {
     '<span class="rk-chip">' + rkEsc(range) + '</span>' +
     '<span class="rk-chip">' + (rkGroupBy === 'shop' ? '🏪 按店看 · 店内排名' : '👥 按人看 · 全店合计') + '</span>' +
     '<span class="rk-chip">' + rkEsc(rkGroup) + '</span>' +
+    '<span class="rk-chip">' + (RK_PLATFORM_LABEL[rkPlatform] || '全部平台') + '</span>' +
     '<span class="rk-chip">' + people + ' 人 · ' + shops.size + ' 店 · ' + raw.length + ' 条明细</span>' +
     warn +
     '<span class="rk-chip rk-chip-tip">口径：转化率=付款/询单 · 满意度=好评数/评价总数 · 响应=各店算术平均</span>';
@@ -8225,6 +8259,8 @@ function rkBindOnce() {
   if (gs) gs.querySelectorAll('.rk-seg-btn').forEach(b => b.onclick = () => rkSetGroup(b.dataset.group));
   const gb = document.getElementById('rk-groupby-seg');
   if (gb) gb.querySelectorAll('.rk-seg-btn').forEach(b => b.onclick = () => rkSetGroupBy(b.dataset.groupby));
+  const ps = document.getElementById('rk-platform-seg');
+  if (ps) ps.querySelectorAll('.rk-seg-btn').forEach(b => b.onclick = () => rkSetPlatform(b.dataset.platform));
   document.querySelectorAll('.rk-table th.rk-sortable').forEach(th => {
     th.onclick = () => rkSortBy(th.dataset.key);
     th.style.cursor = 'pointer';
