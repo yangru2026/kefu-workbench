@@ -6736,11 +6736,15 @@ function rkSetView(v) { rkView = v; rkRender(); }
 function rkSetGroup(g) { rkGroup = g; rkRender(); }
 // 只聚焦某一家店（'' = 全部店铺）
 function rkSetShopFocus(v) { rkShopFocus = v || ''; rkRender(); }
-// 平台筛选切换：收窄到某平台；若当前聚焦的店不属于新平台则清空聚焦
+// 平台筛选切换：收窄到某平台；若当前聚焦的店不属于「本组考核店∩该平台」则清空聚焦
 function rkSetPlatform(v) {
   rkPlatform = v || '';
-  // 只有切到「具体平台」时才清掉不属于该平台的聚焦店；切回「全部平台」保留聚焦
-  if (rkPlatform && rkShopFocus && rkPlatformOfShop(rkShopFocus) !== rkPlatform) rkShopFocus = '';
+  // 只有切到「具体平台」时才清理聚焦；切回「全部平台」保留聚焦
+  if (rkPlatform && rkShopFocus) {
+    const std = rkRankShops(rkGroup);
+    const isRankShop = !std.length || std.indexOf(rkShopFocus) >= 0;  // 必须是考核店（小店除外）
+    if (!isRankShop || rkPlatformOfShop(rkShopFocus) !== rkPlatform) rkShopFocus = '';
+  }
   rkRender();
 }
 
@@ -6933,12 +6937,19 @@ function rkCurrentRows() {
       return std.indexOf(r.shop_name) >= 0;
     });
   }
-  // ★ 2026-12-08 平台收窄（放在按人看考核店过滤之后）：
-  //   · 按人看：上面已按 rkRankShops 剔除一组小体量店，这里再按平台收窄，
-  //     因此一组抖音只剩抖音1店、二组抖音只剩抖音3店；抖音YH/抖音极氧不进汇总；
-  //   · 按店看：上面没有 rkRankShops 过滤，这里只按平台收窄，
-  //     抖音YH/抖音极氧等小体量店仍可按店单独查看。
-  if (rkPlatform) rows = rows.filter(r => rkPlatformOfShop(r.shop_name) === rkPlatform);
+  // ★ 2026-12-10 茹姐修正：平台筛选 =「按该组考核店正常汇总，不考核小店始终除外」。
+  //   只要选了具体平台，就先按 rkRankShops 收窄到本组考核店（1组剔除5家小体量店），
+  //   再按平台过滤 —— 这样无论「按人看 / 按店看」结果一致：
+  //     一组抖音=抖音1店、二组抖音=抖音3店、天猫=天猫弥生+天猫极氧、拼多多=二组6店；
+  //     抖音YH/抖音极氧/拼多多YH 等不考核小店永远不进平台筛选结果。
+  //   默认（全部平台）时不改：按人看汇总仍只算考核店，按店看仍可单独查看所有店。
+  if (rkPlatform) {
+    rows = rows.filter(r => {
+      const std = rkRankShops(r.group_name);
+      if (std.length && std.indexOf(r.shop_name) < 0) return false;  // 不考核小店除外
+      return rkPlatformOfShop(r.shop_name) === rkPlatform;
+    });
+  }
   // 只看某一家店
   if (rkShopFocus) rows = rows.filter(r => r.shop_name === rkShopFocus);
   return rows;
@@ -7529,8 +7540,13 @@ function rkRenderFilterBar() {
       if (excluded && RK_EXCLUDE_STAFF.some(x =>
             x.group === r.group_name && x.name === String(r.staff_name || '').trim())) return;
       if (stdShops && stdShops.length && stdShops.indexOf(r.shop_name) < 0) return;
-      // ★ 2026-12-08 平台收窄：下拉只列当前平台的店，与主排名范围一致
-      if (rkPlatform && rkPlatformOfShop(r.shop_name) !== rkPlatform) return;
+      // ★ 2026-12-10 平台收窄：下拉也按「考核店 + 平台」双重过滤，与主排名一致
+      //   （小店不考核除外，所以一组点抖音下拉只剩抖音1店，不再有抖音YH/抖音极氧）
+      if (rkPlatform) {
+        const rstd = rkRankShops(r.group_name);
+        if (rstd.length && rstd.indexOf(r.shop_name) < 0) return;
+        if (rkPlatformOfShop(r.shop_name) !== rkPlatform) return;
+      }
       if (r.shop_name && names.indexOf(r.shop_name) < 0) names.push(r.shop_name);
     });
     // ★ 2026-09-23：下拉顺序也按 RK_GROUP_SHOPS 的指定顺序（与店铺标签页一致），
