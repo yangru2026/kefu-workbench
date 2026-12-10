@@ -6739,7 +6739,8 @@ function rkSetShopFocus(v) { rkShopFocus = v || ''; rkRender(); }
 // 平台筛选切换：收窄到某平台；若当前聚焦的店不属于新平台则清空聚焦
 function rkSetPlatform(v) {
   rkPlatform = v || '';
-  if (rkShopFocus && rkPlatformOfShop(rkShopFocus) !== rkPlatform) rkShopFocus = '';
+  // 只有切到「具体平台」时才清掉不属于该平台的聚焦店；切回「全部平台」保留聚焦
+  if (rkPlatform && rkShopFocus && rkPlatformOfShop(rkShopFocus) !== rkPlatform) rkShopFocus = '';
   rkRender();
 }
 
@@ -7528,6 +7529,8 @@ function rkRenderFilterBar() {
       if (excluded && RK_EXCLUDE_STAFF.some(x =>
             x.group === r.group_name && x.name === String(r.staff_name || '').trim())) return;
       if (stdShops && stdShops.length && stdShops.indexOf(r.shop_name) < 0) return;
+      // ★ 2026-12-08 平台收窄：下拉只列当前平台的店，与主排名范围一致
+      if (rkPlatform && rkPlatformOfShop(r.shop_name) !== rkPlatform) return;
       if (r.shop_name && names.indexOf(r.shop_name) < 0) names.push(r.shop_name);
     });
     // ★ 2026-09-23：下拉顺序也按 RK_GROUP_SHOPS 的指定顺序（与店铺标签页一致），
