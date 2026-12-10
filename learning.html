@@ -190,23 +190,35 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
 .read-progress{height:7px;background:#e2e8f0;border-radius:5px;overflow:hidden;margin-bottom:14px;}
 .rp-bar{height:100%;background:linear-gradient(90deg,#34d399,#059669);width:0%;transition:width .9s linear;border-radius:5px;}
 .rp-lab{font-size:12px;color:#64748b;margin-bottom:6px;display:flex;justify-content:space-between;}
-/* ★2026-12-09：阅读时「重点浮动条」——随滚动动态切换当前重点；同时是防挂机提示（页面静止就变橙暂停） */
-.kpf{position:sticky;top:56px;z-index:18;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
-  background:linear-gradient(90deg,#ecfdf5,#ffffff 72%);border:1px solid #a7f3d0;border-radius:12px;
-  padding:8px 12px;margin:0 0 12px;box-shadow:0 6px 18px rgba(16,185,129,.12);
-  transition:box-shadow .25s,transform .25s,background .25s,border-color .25s;}
-.kpf.pop{box-shadow:0 10px 28px rgba(16,185,129,.32);transform:translateY(-2px);}
+/* ★2026-12-09：阅读时「重点浮动卡」——随滚动切换当前重点；同时是防挂机提示（页面静止就变橙暂停）。
+   2026-12-09 19:00 按茹姐要求「小弹窗改成大弹窗」：从单行省略条改成整张卡片，
+   分类名 + 2~3 条结论 + 一句可直接发的话术，可点右上角收起成细条。 */
+.kpf{position:sticky;top:56px;z-index:18;background:linear-gradient(180deg,#ecfdf5,#ffffff 62%);
+  border:1px solid #a7f3d0;border-radius:13px;padding:11px 14px 12px;margin:0 0 13px;
+  box-shadow:0 8px 24px rgba(16,185,129,.14);transition:box-shadow .25s,transform .25s,background .25s,border-color .25s;}
+.kpf.pop{box-shadow:0 14px 34px rgba(16,185,129,.34);transform:translateY(-2px);}
+.kpf-top{display:flex;align-items:center;gap:9px;flex-wrap:wrap;}
 .kpf .kpf-i{flex:none;font-size:11px;font-weight:800;color:#fff;background:#10b981;border-radius:20px;padding:2px 9px;
   font-variant-numeric:tabular-nums;transition:background .25s;}
-.kpf .kpf-n{font-size:12.5px;font-weight:800;color:#065f46;white-space:nowrap;}
-.kpf .kpf-t{flex:1;min-width:160px;font-size:12px;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.kpf .kpf-d{display:flex;gap:5px;flex:none;}
+.kpf .kpf-n{font-size:13px;font-weight:800;color:#065f46;}
+.kpf .kpf-d{display:flex;gap:5px;flex:none;margin-left:2px;}
 .kpf .kpf-d i{width:7px;height:7px;border-radius:50%;background:#d1fae5;display:block;transition:.2s;}
 .kpf .kpf-d i.on{background:#059669;transform:scale(1.35);}
-.kpf .kpf-s{flex:none;font-size:11px;border-radius:20px;padding:2px 8px;background:#d1fae5;color:#047857;font-weight:700;}
-.kpf.pause{background:linear-gradient(90deg,#fff7ed,#fff);border-color:#fed7aa;}
+.kpf .kpf-s{margin-left:auto;flex:none;font-size:11px;border-radius:20px;padding:2px 8px;background:#d1fae5;color:#047857;font-weight:700;}
+.kpf .kpf-fold{flex:none;font-size:11px;border:1px solid #a7f3d0;background:#fff;color:#059669;
+  border-radius:20px;padding:2px 9px;cursor:pointer;font-family:inherit;}
+.kpf .kpf-fold:hover{background:#ecfdf5;}
+.kpf-lines{list-style:none;margin:8px 0 0;padding:0;}
+.kpf-lines li{position:relative;font-size:12.5px;line-height:1.7;color:#334155;padding-left:13px;margin-bottom:2px;}
+.kpf-lines li:before{content:'';position:absolute;left:2px;top:8px;width:6px;height:6px;border-radius:50%;background:#10b981;}
+.kpf-say{margin-top:8px;background:#f0fdf4;border-left:3px solid #10b981;border-radius:0 8px 8px 0;
+  padding:7px 10px 8px;font-size:12px;line-height:1.68;color:#065f46;}
+.kpf-say b{display:block;font-size:10.5px;color:#059669;font-weight:800;letter-spacing:.3px;margin-bottom:2px;}
+.kpf.min{padding:8px 12px;}
+.kpf.min .kpf-lines,.kpf.min .kpf-say{display:none;}
+.kpf.pause{background:linear-gradient(180deg,#fff7ed,#fff 62%);border-color:#fed7aa;}
 .kpf.pause .kpf-i{background:#f59e0b;} .kpf.pause .kpf-s{background:#ffedd5;color:#b45309;}
-@media(max-width:860px){.kpf .kpf-t{display:none;}}
+@media(max-width:860px){.kpf .kpf-n{font-size:12.5px;}}
 /* ★2026-12-09：材料默认只看首屏（约 540px），点「展开全文」看完整版，避免几千字糊成一片看不到重点 */
 .reader .rtitle{display:flex;align-items:center;justify-content:space-between;gap:10px;}
 .reader .rfold{font-size:11.5px;font-weight:700;color:#fff;background:#10b981;padding:4px 11px;border-radius:20px;cursor:pointer;white-space:nowrap;}
@@ -308,6 +320,7 @@ const COURSES = [
 const POINT_GROUPS = [
   /* ---- 第 1 节：品牌资质与信任背书 ---- */
   { secs:['0'], name:'身份与货源（我们是谁）', keys:['品牌方','直营','弥生','弥生正品','旗下店铺','多家店','多家店铺','同品牌','货源','货源统一','正品','中间环节','系列','产品不同','机制','是的'] },
+  { secs:['0'], name:'价格与活动（为什么便宜）', keys:['粉丝','回馈','活动','特价','促销','优惠','优惠不同','限时','限量','名额','库存','断码','缺码','尽快拍','早点拍','赶紧拍'] },
   { secs:['0'], name:'资质证件（证在哪儿）',   keys:['经营许可证','医疗器械经营许可证','营业执照','资质齐全','齐全','平台','店铺页','三类','三类医疗器械','第三类医疗器械','医疗器械'] },
   { secs:['0'], name:'真伪可查（怎么让客户自己验）', keys:['注册证','注册证号','药监局','官网','流水码','扫码','验真','查产品','产品注册信息','不是店铺名'] },
   { secs:['0'], name:'监管与安全（为什么敢戴）', keys:['严格监管','同属'] },
@@ -340,9 +353,14 @@ const POINT_NOISE = ['有','是的'];
 const LESSON_NOTES = {
   'training-basic#0': [
     { name:'身份与货源（我们是谁）', say:'宝子～我们是弥生品牌方，旗下有多家店铺，各店只是主卖产品不同，全部货源统一，均为弥生正品，售后政策也都一致，放心买～', lines:[
-      '我们是弥生品牌方直营，不是二道贩子 / 中间商。',
+      '我们是弥生品牌方，不是二道贩子 / 中间商。',
       '旗下多家店铺只是主卖系列和活动机制不同，货源统一、都是弥生正品，售后政策也一致。',
-      '客户问「你家为什么便宜」→ 品牌方直营，少了中间环节。'
+      '⚠️ 客户问「为什么便宜」时，不要用「品牌方直营」解释价格，转到第 2 类「价格与活动」。'
+    ]},
+    { name:'价格与活动（为什么便宜）', say:'宝子~目前是在做粉丝回馈活动，活动是限时限量的，花色容易断码，有喜欢的可以尽快拍下啦', lines:[
+      '客户问「怎么比别家便宜 / 便宜是不是假的」→ 只讲活动：粉丝回馈、限时限量、容易断码。',
+      '⚠️ 不能拿「品牌方直营」解释价格，这个说法只用于回答正品和店铺身份。',
+      '顺势催单：有喜欢的花色尽快拍，断码就补不上了。'
     ]},
     { name:'资质证件（证在哪儿）', say:'宝，资质证件都齐全的～店铺页就能看到营业执照和医疗器械经营许可证，平台都有备案，放心选购哈～', lines:[
       '美瞳＝第三类医疗器械，卖它必须持《医疗器械经营许可证》，这是硬门槛。',
@@ -521,13 +539,25 @@ function initKpFloat(ck, sec, needRead){
     if(i===cur) return;
     cur = i;
     const n = notes[i] || {};
-    const nm=$('kpfName'), tx=$('kpfText'), ix=$('kpfIdx'), dots=document.querySelectorAll('#kpfDots i');
+    const nm=$('kpfName'), ln=$('kpfLines'), sy=$('kpfSay'), ix=$('kpfIdx'), dots=document.querySelectorAll('#kpfDots i');
     if(nm) nm.textContent = n.name || '';
-    if(tx) tx.textContent = (n.lines && n.lines[0]) || n.say || '';
+    if(ln){
+      const arr = (n.lines && n.lines.length) ? n.lines : (n.say ? [n.say] : []);
+      ln.innerHTML = arr.slice(0,3).map(x=>'<li>'+esc(x)+'</li>').join('');
+    }
+    if(sy){
+      if(n.say){ sy.style.display=''; sy.innerHTML = '<b>💬 直接这样说</b>'+esc(n.say); }
+      else { sy.style.display='none'; sy.innerHTML=''; }
+    }
     if(ix) ix.textContent = (i+1)+'/'+notes.length;
     dots.forEach((d,k)=>d.classList.toggle('on', k===i));
     bar.classList.add('pop');
     setTimeout(()=>bar.classList.remove('pop'), 320);
+  };
+  const fold = document.getElementById('kpfFold');
+  if(fold) fold.onclick = ()=>{
+    const min = bar.classList.toggle('min');
+    fold.textContent = min ? '展开 ▾' : '收起 ▴';
   };
   /* 材料够高 → 滚动说了算；材料不足一屏 → 按有效阅读时间轮转。
      两者不能同时驱动，否则会互相覆盖（滚回去一秒又被时间推走）。 */
@@ -611,7 +641,8 @@ async function checkAuth(){
 }
 
 /* ★2026-12-09（茹姐）：「第 1 节 · 资质与信任」的过关题，严格按她飞书问答题库「06 资质与信任」的
-   11 条原题原答案同步（题面＝客户原话，答案＝她的参考答案），不再用历史扩写/补全出来的题。
+   原题原答案同步（题面＝客户原话，答案＝她的参考答案），不再用历史扩写/补全出来的题。
+   19:00 追加第 12 条「为什么这么便宜」：她明确不能说「品牌方直营」，统一用粉丝回馈活动话术。
    她的表更新后，改这个数组即可（顺序＝表格编号）。 */
 const SECTION0_FIXED = [
   { q:'是正品吗',
@@ -641,6 +672,9 @@ const SECTION0_FIXED = [
   { q:'安全吗，会不会伤眼',
     a:'美瞳就是彩色隐形眼镜，属第三类医疗器械，和人工心脏瓣膜同属严格监管范畴，佩戴安全安心的。',
     p:['第三类|三类|医疗器械','监管|严格|药监|合规|国家管'] },
+  { q:'为什么这么便宜 是不是假的',
+    a:'宝子~目前是在做粉丝回馈活动，活动是限时限量的，花色容易断码，有喜欢的可以尽快拍下啦',
+    p:['粉丝|回馈|活动|特价|促销|优惠','限时|限量|名额|库存','断码|缺码|没货|尽快拍|早点拍|赶紧拍|速拍'] },
   { q:'为什么都是弥生，价格差异这么大',
     a:'宝宝，各店主卖系列和产品不同，机制也是不同的哟',
     p:['主卖|系列|产品不同|款式不同|花色不同','机制|活动|政策|优惠不同|价格不同'] },
@@ -955,15 +989,22 @@ function render(){
   const showRp = !signed && readSec < NEED_READ && !freeMode;
   const rpPct = Math.min(100, Math.round(readSec / NEED_READ * 100));
   const fNotes = floatNotesC(curCourse, curSec);
-  /* ★2026-12-09：重点浮动条——滚动时自动切到「当前正在读的那条重点」，同时兼作防挂机提示。
-     已签收 / 主管自由浏览时也要显示（它是阅读辅助，不是计时器），所以不按 signed 隐藏。 */
+  /* ★2026-12-09：重点浮动卡（大卡版）——滚动时切到「当前正在读的那条重点」。
+     已签收 / 自由浏览时也显示（它是阅读辅助，不是计时器）。 */
   const kpFloatHtml = fNotes.length
     ? '<div class="kpf" id="kpFloat">'
-      + '<span class="kpf-i" id="kpfIdx">1/'+fNotes.length+'</span>'
-      + '<span class="kpf-n" id="kpfName">'+esc(fNotes[0].name||'本节重点')+'</span>'
-      + '<span class="kpf-t" id="kpfText">'+esc((fNotes[0].lines&&fNotes[0].lines[0])||fNotes[0].say||'')+'</span>'
-      + '<span class="kpf-d" id="kpfDots">'+fNotes.map((_,i)=>'<i class="'+(i===0?'on':'')+'"></i>').join('')+'</span>'
-      + '<span class="kpf-s" id="kpfState">'+(signed?'✓ 已签收':(freeMode?'● 自由浏览':'● 计时中'))+'</span>'
+      + '<div class="kpf-top">'
+      +   '<span class="kpf-i" id="kpfIdx">1/'+fNotes.length+'</span>'
+      +   '<span class="kpf-n" id="kpfName">'+esc(fNotes[0].name||'本节重点')+'</span>'
+      +   '<span class="kpf-d" id="kpfDots">'+fNotes.map((_,i)=>'<i class="'+(i===0?'on':'')+'"></i>').join('')+'</span>'
+      +   '<span class="kpf-s" id="kpfState">'+(signed?'✓ 已签收':(freeMode?'● 自由浏览':'● 计时中'))+'</span>'
+      +   '<button class="kpf-fold" id="kpfFold" type="button">收起 ▴</button>'
+      + '</div>'
+      + '<ul class="kpf-lines" id="kpfLines">'
+      +   ((fNotes[0].lines&&fNotes[0].lines.length)?fNotes[0].lines:[fNotes[0].say||'']).slice(0,3)
+            .map(x=>'<li>'+esc(x)+'</li>').join('')
+      + '</ul>'
+      + (fNotes[0].say ? '<div class="kpf-say" id="kpfSay"><b>💬 直接这样说</b>'+esc(fNotes[0].say)+'</div>' : '<div class="kpf-say" id="kpfSay" style="display:none"></div>')
       + '</div>'
     : '';
   /* ★2026-12-09 排版：阅读材料在上（默认只露首屏，点「展开全文」看完整版），
