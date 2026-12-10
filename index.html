@@ -17838,7 +17838,7 @@ async function submitCreateUser() {
   try {
     var ses = await supabase.auth.getSession();
     var tok = ses && ses.data && ses.data.session && ses.data.session.access_token;
-    var r = await fetch('/auth/v1/admin_create_user', {
+    var r = await fetch(SUPABASE_URL + '/auth/v1/admin_create_user', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
       body: JSON.stringify({ name: name, phone: phone, password: password, role: role, group_name: group })
