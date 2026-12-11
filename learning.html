@@ -269,7 +269,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
   <aside class="path">
     <h3>学习路径（按顺序解锁）</h3>
     <div id="steps"></div>
-    <div class="tip">💡 前三节要走完「<b>签收 → 学后总结 → 场景过关</b>」；第 4 节是<b>花色记忆</b>，分别完成「看图识花名」和「看花名报到手价」，两个环节各答对 2 道。所有作答<b>不能粘贴、每题限时 3 分钟</b>。四节全过后参加<b>🏁 结业考核</b>：连答 5 题答对 4 题，培训结业。</div>
+    <div class="tip">前三节按「<b>签收 → 学后总结 → 场景过关</b>」走一遍；第 4 节是<b>花色记忆</b>，认花名、报到手价各过 2 道。回复都要自己打字，<b>不能粘贴、每题限时 3 分钟</b>。四节都过完，最后做一次结业考核：5 题答对 4 题就算结业。</div>
     <div id="freeBox" style="display:none;margin-top:12px;padding:11px 12px;background:#fff;border:1px dashed #a7f3d0;border-radius:10px">
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12.5px;color:#065f46;font-weight:600">
         <input type="checkbox" id="freeToggle" style="width:16px;height:16px;accent-color:#10b981">
@@ -1333,8 +1333,8 @@ function openExamFlow(){
     await writeRecord('exam', 'exam', { passCnt, total:5, results }, pass, passCnt*20);
     const mask = document.createElement('div'); mask.className='ls-mask';
     mask.innerHTML = '<div class="ls-modal" style="max-width:460px;text-align:center">'
-      + '<h3>'+(pass?'🎓 恭喜，培训结业！':'💪 这次没过，再来一次')+'</h3>'
-      + '<div class="ls-tip" style="font-size:14px">成绩：<b style="font-size:22px;color:'+(pass?'#059669':'#c2660a')+'">'+passCnt+'/5</b>　'+(pass?'已记入主管看板。':'答对 4 题才算过关，回看材料后再考一次。')+'</div>'
+      + '<h3>'+(pass?'培训结业了':'这次差一点，再来一次')+'</h3>'
+      + '<div class="ls-tip" style="font-size:14px">成绩：<b style="font-size:22px;color:'+(pass?'#059669':'#c2660a')+'">'+passCnt+'/5</b>　'+(pass?'已经记到看板里了。':'答对 4 题就算过，回看一遍材料再来一次。')+'</div>'
       + '<div style="margin-top:16px"><button class="btn btn-primary" id="examDone">好的</button></div></div>';
     document.body.appendChild(mask);
     mask.querySelector('#examDone').onclick = ()=>{ mask.remove(); render(); };
@@ -1356,16 +1356,16 @@ function showChatRules(sec, exam, go){
   const mask = document.createElement('div');
   mask.className = 'ls-mask';
   mask.innerHTML = '<div class="ls-modal cr-modal">'
-    + '<h3>💬 答题前，先看 4 条要求</h3>'
-    + '<div class="ls-tip">' + needTxt + '。系统<b>按意思判分</b>：说法不同没关系，关键意思说到就行；一句话敷衍过不了。</div>'
+    + '<h3>开始前，先跟你说几句</h3>'
+    + '<div class="ls-tip">' + needTxt + '。照你平时回客户的话写就行，不用背标准答案——意思到了就算对；但只回「有的/好的」不算。</div>'
     + '<div class="cr-list">'
     + '<div class="cr-i"><i>1</i><span>按<b>真实发给客户的话</b>写完整：先给结论，再补一句让客户放心的理由。</span></div>'
-    + '<div class="cr-i"><i>2</i><span>不许只回「好的 / 有的 / 可以的 / 稍等」这类单词——<b>没说到关键意思，一样判不过</b>。</span></div>'
+    + '<div class="cr-i"><i>2</i><span>别只回「好的 / 有的 / 可以的 / 稍等」这种——<b>没说到点上，不算答过</b>。</span></div>'
     + '<div class="cr-i"><i>3</i><span>客户问什么就答什么：参数、政策、操作步骤要说清楚，<b>不要答非所问</b>。</span></div>'
-    + '<div class="cr-i"><i>4</i><span>限时 3 分钟、<b>不能粘贴</b>；答错会重新抽到，直到本节题库全部答对。</span></div>'
+    + '<div class="cr-i"><i>4</i><span>限时 3 分钟、<b>不能粘贴</b>；答错的会再抽到，过一遍就好。</span></div>'
     + '</div>'
     + '<div class="cr-foot"><span class="cr-hint">本节只提示一次</span>'
-    + '<button class="btn btn-primary" id="crGo">明白了，开始答题</button></div></div>';
+    + '<button class="btn btn-primary" id="crGo">好，开始</button></div></div>';
   document.body.appendChild(mask);
   mask.querySelector('#crGo').onclick = () => { chatRulesMark(sec, exam); mask.remove(); go(); };
 }
@@ -1388,11 +1388,11 @@ function openChatModalGo(sec, onPass, fixedDrill, exam){
   const passedNow = exam ? exam.idx
     : chatPassCnt(curCourse, sec);
   const needNow = exam ? exam.total : chatNeed(curCourse, sec);
-  const title = exam ? '🏁 结业考核（'+(exam.idx+1)+'/'+exam.total+'）'
-    : '💬 场景过关（已过 '+passedNow+'/'+needNow+'，剩 '+Math.max(0, needNow-passedNow)+' 题）';
+  const title = exam ? '结业小测（第 '+(exam.idx+1)+' / '+exam.total+' 题）'
+    : '💬 模拟客户来问';
   const tip = exam
-    ? '<div class="ls-tip">结业考核第 '+(exam.idx+1)+' 题，共 '+exam.total+' 题。<b>不能粘贴，限时 '+CHAT_TIME_LIMIT/60+' 分钟</b>。按意思判分，答对 4 题本门课结业。</div>'
-    : '<div class="ls-tip">模拟客户来问，<b>没有选项、不能粘贴，限时 '+CHAT_TIME_LIMIT/60+' 分钟自己打字回复</b>。<b>别只回「有的 / 好的」这种一句话</b>——<b>按意思判分</b>，说法不同也算过，只回一句话判不过；本节 '+needNow+' 道题<b>全部答对才过关</b>，答错会重新抽到，可看标准话术再练。</div>';
+    ? '<div class="ls-tip">第 '+(exam.idx+1)+' 题 / 共 '+exam.total+' 题。<b>不能粘贴，限时 '+CHAT_TIME_LIMIT/60+' 分钟</b>，照平时跟客户说话的方式回就行。</div>'
+    : '<div class="ls-tip">客户来问了，照你平时回客户的话打出来就行——不用背标准答案，意思对、话说完整就算过。只回「有的 / 好的」不算答到点上。限时 3 分钟、不能粘贴；答错的会再抽到，对着参考话术看一遍再来。</div>';
   let html = '<div class="ls-modal"><button class="ls-x" data-x>×</button><h3>'+title
     + '　<span id="chatTimer" style="float:right;font-size:15px;color:#059669;font-variant-numeric:tabular-nums">⏱ '+CHAT_TIME_LIMIT+'s</span></h3>'
     + tip
@@ -1460,20 +1460,17 @@ function openChatModalGo(sec, onPass, fixedDrill, exam){
     const miss=points.filter(p=>!hitOf(p));
     const showP=p=>String(p).split('|').map(x=>x.trim()).filter(Boolean)[0] || '';
     let out='<div class="ls-fb '+(pass?'right':'wrong')+'">'
-      +(pass?'✅ 判定：合格':'❌ 判定：需改进')+'　要点覆盖 '+hit.length+'/'+points.length
-      + (pass && ratio < 0.5 ? '（意思到位）' : '')
-      + '　用时 '+elapsed+'s'+(timeout?' ⏰ 已超时自动提交':'')
-      +(pasteTries?'　⚠️ 尝试粘贴 '+pasteTries+' 次':'')
-      +(miss.length && !pass?'<br>还能补上的点：'+esc(miss.map(showP).join('、')):'')+'</div>';
-    if(tooShort) out+='<div class="ls-redline" style="background:#fffbeb;border-color:#fde68a;color:#92400e">✂️ 回答过于简单（不足 8 个字）：真实接待只回「有的 / 好的」等于没答，客户会继续追问。要按上面标准话术完整回一句。</div>';
-    if(timeout) out+='<div class="ls-redline" style="background:#fffbeb;border-color:#fde68a;color:#92400e">⏰ 超时提交：真实客户等不了这么久。先读材料记住要点，再开始答题会更快。</div>';
-    if(redHit.length) out+='<div class="ls-redline">🚫 踩红线：你的回复里出现了「'+esc(redHit.join('、'))
-      +'」。公司没有散光专门款业务，绝对不能这样承诺。务必改成：在售均为普通款、建议咨询验光师、不承诺矫正散光效果。</div>';
-    if(negHit.length) out+='<div class="ls-redline" style="background:#fffbeb;border-color:#fde68a;color:#92400e">⚠️ 这几种说法不建议用：'
-      +esc(negHit.join('、'))+'。空口保证反而减分，换成正面的证据（注册证可查 / 支持试戴退换）更有说服力。</div>';
-    out+='<div class="ls-std"><b>📖 标准话术（对照学习）</b>'+esc(d.standard||'')+'</div>'
+      +(pass?'这句可以发给客户。':'这句还差点意思，看看下面怎么说的。')
+      +(miss.length && !pass?'<br>少说的关键点：'+esc(miss.map(showP).join('、')):'')+'</div>';
+    if(tooShort) out+='<div class="ls-redline" style="background:#fffbeb;border-color:#fde68a;color:#92400e">回得太短了。真实接待只回「有的 / 好的」，客户还得继续追问，等于没答。照参考话术把话说完整。</div>';
+    if(timeout) out+='<div class="ls-redline" style="background:#fffbeb;border-color:#fde68a;color:#92400e">时间到了才提交。真实客户等不了这么久，先把材料看熟再回会快很多。</div>';
+    if(redHit.length) out+='<div class="ls-redline">🚫 你写了「'+esc(redHit.join('、'))
+      +'」，这个不能跟客户说。公司没有散光专门款业务，正确说法是：在售都是普通款，散光度数高建议先问验光师，不承诺矫正散光效果。</div>';
+    if(negHit.length) out+='<div class="ls-redline" style="background:#fffbeb;border-color:#fde68a;color:#92400e">⚠️ 这几个说法不太合适：'
+      +esc(negHit.join('、'))+'。空口保证没说服力，换成注册证可查、支持试戴退换这类实打实的证据更好。</div>';
+    out+='<div class="ls-std"><b>可以参考这样回：</b>'+esc(d.standard||'')+'</div>'
       +(d.explain && !/原表未填|待补|优化备注/.test(d.explain)
-          ? '<div style="margin-top:10px;font-size:12.5px;color:#6b7280">💡 '+esc(d.explain)+'</div>' : '');
+          ? '<div style="margin-top:10px;font-size:12.5px;color:#6b7280">带教备注：'+esc(d.explain)+'</div>' : '');
     const fb=mask.querySelector('#chatFb'); fb.innerHTML=out;
     await writeRecord(exam?'exam_q':'chat', exam?'exam':sec, { drill_id:d.id, stem:d.stem, customer:d.customer, reply, hit, miss, redline:redHit,
       elapsed, timeout, paste:pasteTries }, pass, Math.round(ratio*100));
@@ -1487,7 +1484,7 @@ function openChatModalGo(sec, onPass, fixedDrill, exam){
       fb.appendChild(nxt);
       const tipEl=document.createElement('div');
       tipEl.style.cssText='margin-top:10px;font-size:13px;color:#64748b';
-      tipEl.textContent = pass ? '✅ 这题过了，继续下一题。' : '❌ 这题没过，认真看一遍标准话术，下一题更仔细。';
+      tipEl.textContent = pass ? '这题没问题，下一题。' : '这题再看看参考话术，下一题注意。';
       fb.insertBefore(tipEl, nxt);
       return;
     }
@@ -1501,9 +1498,9 @@ function openChatModalGo(sec, onPass, fixedDrill, exam){
     /* ★2026-12-09：先判这题过没过，再谈题库进度。全过后复练答错时不能说「已全部答对」。 */
     tip.style.cssText='margin-top:10px;font-size:13px;color:'+(pass&&remainCnt===0?'#059669':'#64748b');
     tip.textContent = !pass
-      ? '看一遍标准话术，点下面再练一题；答错的题会被重新抽到。'+(remainCnt>0?'还剩 '+remainCnt+' 道未过。':'（本节题都已答对过，这次是复练。）')
-      : (remainCnt===0 ? '🎉 本节题库已全部答对（'+nowPass+'/'+totalNeed+'），可以继续练或关闭进入下一节。'
-        : '👍 这题过了，已答对 '+nowPass+'/'+totalNeed+'，还剩 '+remainCnt+' 道未过。');
+      ? '对着参考话术再看一遍，点下面接着来。答错的会再抽到你。'
+      : (remainCnt===0 ? '这几题都过一遍了，这节就学完了，可以关掉继续下一节。'
+        : '这句没问题，接着来。');
     fb.appendChild(tip);
     const again=document.createElement('button');
     again.className='btn btn-ghost'; again.textContent='再练一题'; again.style.marginTop='12px';
