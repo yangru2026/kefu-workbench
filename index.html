@@ -3883,7 +3883,7 @@ body {
     <iframe id="biz-contacts-iframe" src="about:blank" data-src="biz-contacts.html?v=20261118a" style="flex:1;border:none;width:100%;" allow="clipboard-read;clipboard-write"></iframe>
   </div>
   <div class="page" id="page-diversion" style="padding:0;overflow:hidden;flex-direction:column;">
-    <iframe id="diversion-iframe" src="about:blank" data-src="diversion.html?v=20261113b" style="flex:1;border:none;width:100%;"></iframe>
+    <iframe id="diversion-iframe" src="about:blank" data-src="diversion.html?v=20261211b" style="flex:1;border:none;width:100%;"></iframe>
   </div>
 
   <!-- ===== 接待SOP（2026-11-16，豆包表格同步） ===== -->
@@ -12164,11 +12164,15 @@ function switchPage(page) {
     }
   }
   if (page === 'diversion') {
-    // 舆情转接登记：延迟加载 iframe（首次点击才加载）
+    // 工作表格页：把当前用户组别传给 iframe，带 groups 限制的卡片只对指定组显示
+    var myGrp = (currentProfile && currentProfile.group_name) || '';
+    try { sessionStorage.setItem('kefu_my_group', myGrp); } catch (e) {}
     const divIframe = document.getElementById('diversion-iframe');
-    if (divIframe && divIframe.getAttribute('data-src') && divIframe.src !== divIframe.getAttribute('data-src')) {
-      divIframe.src = divIframe.getAttribute('data-src');
+    if (divIframe) {
+      var baseSrc = divIframe.getAttribute('data-src') || 'diversion.html?v=20261211b';
       divIframe.removeAttribute('data-src');
+      var finalSrc = baseSrc + '&g=' + encodeURIComponent(myGrp);
+      if (divIframe.src.indexOf(finalSrc) < 0) divIframe.src = finalSrc;
     }
   }
   if (page === 'price-quiz') {
