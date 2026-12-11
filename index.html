@@ -1803,6 +1803,10 @@ body {
   color:var(--primary-dark); background:#ECFDF5; border:1px solid #C7F0DF; border-radius:20px; padding:3px 9px; }
 .rk-cross-live i { width:6px; height:6px; border-radius:50%; background:var(--primary); animation:rkLivePulse 1.8s infinite; }
 @keyframes rkLivePulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.3;transform:scale(.75)} }
+.rk-cross-updated { font-size:11px; color:var(--text-muted); }
+.rk-cross-refresh { border:1px solid var(--border); background:#fff; color:var(--text-secondary); font-size:12px;
+  font-family:inherit; padding:5px 10px; border-radius:9px; cursor:pointer; transition:all .15s; }
+.rk-cross-refresh:hover { border-color:var(--primary); color:var(--primary); }
 .rk-cross-actions { margin-left:auto; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .rk-cross-sort .rk-seg-btn { padding:5px 10px; font-size:12px; }
 .rk-cross-list { display:flex; flex-direction:column; gap:6px; }
@@ -4106,15 +4110,18 @@ body {
     </div>
 
     <!-- ★ 连带成交实时榜（2026-12-11 茹姐）：
+         数据源＝飞书在线表 https://yow5cuygtx.feishu.cn/wiki/FE5lwx4uJi7MqLkv9N4c6Oh3nHb?sheet=4c9477
+         （本机 sync_cross_rank.py 每 1 分钟聚合 → OSS ranking/cross_rank.json，前端每 30 秒拉一次）
          成交数量 = 已填「第二单订单号」的条数（同一人同一订单号只算 1 笔）
          第二单销售额 = 「第二单金额」求和
-         · 跟随上方 A/B/C 组 + 当前月份
-         · 有人在「连带成交登记」保存后，Supabase Realtime 推过来即刷新（另留 60s 兜底轮询） -->
+         · 只对「售前2组」展示（其他组隐藏） -->
     <div class="rk-cross" id="rk-cross">
       <div class="rk-cross-head">
         <div class="rk-cross-title">🛒 连带成交实时榜 <span class="rk-cross-sub" id="rk-cross-sub">（本月）</span></div>
-        <span class="rk-cross-live" title="有人在「连带成交登记」保存后自动刷新"><i></i>实时</span>
+        <span class="rk-cross-live" title="数据来自飞书在线表，每 30 秒自动拉取"><i></i>飞书同步</span>
+        <span class="rk-cross-updated" id="rk-cross-updated"></span>
         <div class="rk-cross-actions">
+          <button class="rk-cross-refresh" id="rk-cross-refresh" onclick="rkCrossLoad(true)" title="立即从飞书重新拉取">↻ 同步</button>
           <div class="rk-seg rk-cross-sort" id="rk-cross-sort-seg">
             <button class="rk-seg-btn active" data-csort="amount" onclick="rkCrossSetSort('amount')">按第二单销售额</button>
             <button class="rk-seg-btn" data-csort="count" onclick="rkCrossSetSort('count')">按成交数量</button>
@@ -6704,8 +6711,8 @@ function rkReload(manual) {
     rkBuildDates();
     rkLoadedOnce = true;
     rkRender();
-    // ★ 2026-12-11：连带成交实时榜单独一张表，进入/刷新排名页时一起拉最新
-    Promise.resolve(loadCrossSalesFromDB(true)).then(() => rkRenderCross()).catch(() => {});
+    // ★ 2026-12-11：连带榜来自飞书在线表（OSS 快照），进入/刷新排名页时拉一次
+    rkCrossLoad(false);
     if (manual) showToast('✅ 已刷新（' + rows.length + ' 条明细）');
   }).catch(e => {
     console.warn('排名数据加载失败:', e && e.message);
@@ -7557,107 +7564,144 @@ function rkEmpty(html) {
 }
 
 // ==================== 排名页 · 连带成交实时榜（2026-12-11 茹姐） ====================
+// 数据源：飞书在线表（茹姐指定）
+//   https://yow5cuygtx.feishu.cn/wiki/FE5lwx4uJi7MqLkv9N4c6Oh3nHb?sheet=4c9477
+//   由 sync_cross_rank.py 每 1 分钟聚合后推到 OSS：ranking/cross_rank.json
+//   （前端拿不到飞书 app_secret，所以不能直连飞书；走 OSS 快照 + 30s 轮询）
+//
 // 口径（茹姐原话）：
-//   成交数量   = 「填写的第二单订单号」的数量计数
+//   成交数量   = 「填写的第二单订单号」的数量计数（同一人 + 同一订单号去重）
 //   第二单销售额 = 「第二单金额」的数值求和
-// 细节：
-//   · 只统计已填第二单订单号的记录（空行 / 占位行不算一笔连带）
-//   · 同一人 + 同一订单号只算 1 笔，防止重复登记/复制粘贴把数量与金额翻倍
-//   · 周期跟随排名页当前月份，组别跟随上方 A/B/C 组
+//
+// 权限：只开放给「售前2组」（含 B 组标签 + 非 2 组客服一律不展示）
+var rkCrossLive = null;          // 飞书快照 { ranking:[{name,count,amount}], total_*, updated_label }
+var rkCrossLoading = false;
 let rkCrossSort = 'amount';
+const RK_CROSS_URL = 'https://yangru-tools.oss-cn-hangzhou.aliyuncs.com/ranking/cross_rank.json';
+
+function rkCrossVisible() {
+  if (rkGroup !== '售前2组') return false;
+  var g = currentProfile && currentProfile.group_name;
+  if (g && g !== '售前2组' && !isFullAdmin()) return false;
+  return true;
+}
 
 function rkCrossSetSort(v) {
   rkCrossSort = (v === 'count') ? 'count' : 'amount';
   rkRenderCross();
 }
 
-function rkCrossMonth() {
-  return String(rkDate || getTodayStr()).slice(0, 7);
+function rkCrossLoad(manual) {
+  if (rkCrossVisible && !rkCrossVisible()) { rkRenderCross(); return Promise.resolve(false); }
+  if (rkCrossLoading) return Promise.resolve(false);
+  rkCrossLoading = true;
+  var btn = document.getElementById('rk-cross-refresh');
+  if (btn) { btn.disabled = true; btn.textContent = '↻ 同步中…'; }
+  return fetch(RK_CROSS_URL + '?t=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (j) {
+      rkCrossLive = j;
+      rkRenderCross();
+      if (manual) showToast('✅ 已从飞书同步（' + (j.updated_label || '刚刚') + '）');
+      return true;
+    })
+    .catch(function (e) {
+      rkRenderCross();
+      if (manual) showToast('同步失败：' + (e && e.message ? e.message : e));
+      return false;
+    })
+    .finally(function () {
+      rkCrossLoading = false;
+      var b = document.getElementById('rk-cross-refresh');
+      if (b) { b.disabled = false; b.textContent = '↻ 同步'; }
+    });
 }
 
-function rkCrossAgg() {
-  const month = rkCrossMonth();
-  const map = {};
-  const seen = {};
-  (crossSalesData || []).forEach(r => {
-    const d = String(r.record_date || '');
-    if (!d || d.slice(0, 7) !== month) return;
-    if (rkGroup && r.team && r.team !== rkGroup) return;
-    const no = String(r.second_order_no || '').trim();
-    if (!no) return;                       // 没填第二单订单号 → 不算一笔连带
-    const name = String(r.staff_name || '').trim();
-    if (!name) return;
-    const key = name + '|' + no;
-    if (seen[key]) return;                 // 同人同订单号去重
-    seen[key] = 1;
-    if (!map[name]) map[name] = { name: name, count: 0, amount: 0 };
-    map[name].count += 1;
-    map[name].amount += Number(r.second_amount || 0);
+function rkCrossRows() {
+  var arr = (rkCrossLive && rkCrossLive.ranking) ? rkCrossLive.ranking.slice() : [];
+  arr.sort(function (a, b) {
+    return rkCrossSort === 'count'
+      ? (b.count - a.count || b.amount - a.amount || String(a.name).localeCompare(String(b.name)))
+      : (b.amount - a.amount || b.count - a.count || String(a.name).localeCompare(String(b.name)));
   });
-  const arr = Object.values(map);
-  arr.sort((a, b) => rkCrossSort === 'count'
-    ? (b.count - a.count || b.amount - a.amount || a.name.localeCompare(b.name))
-    : (b.amount - a.amount || b.count - a.count || a.name.localeCompare(b.name)));
   return arr;
 }
 
 function rkRenderCross() {
-  const wrap = document.getElementById('rk-cross');
+  var wrap = document.getElementById('rk-cross');
   if (!wrap) return;
-  const month = rkCrossMonth();
-  const label = month.slice(0, 4) + '年' + Number(month.slice(5, 7)) + '月';
-  const arr = rkCrossAgg();
+  var show = rkCrossVisible();
+  wrap.style.display = show ? '' : 'none';
+  if (!show) return;
 
-  const sub = document.getElementById('rk-cross-sub');
-  if (sub) sub.textContent = '（' + label + ' · ' + (rkGroup || '全部') + ' · ' +
+  var arr = rkCrossRows();
+  var label = (rkCrossLive && rkCrossLive.month) ? rkCrossLive.month : String(rkDate || getTodayStr()).slice(0, 7);
+  var monthLabel = label.slice(0, 4) + '年' + Number(label.slice(5, 7)) + '月';
+  var sheetTitle = (rkCrossLive && rkCrossLive.sheet_title) ? rkCrossLive.sheet_title : '';
+
+  var sub = document.getElementById('rk-cross-sub');
+  if (sub) sub.textContent = '（' + monthLabel + (sheetTitle ? ' · ' + sheetTitle : '') + ' · 售前2组 · ' +
     (rkCrossSort === 'count' ? '按成交数量' : '按第二单销售额') + '）';
 
-  const seg = document.getElementById('rk-cross-sort-seg');
-  if (seg) seg.querySelectorAll('.rk-seg-btn').forEach(b =>
-    b.classList.toggle('active', b.dataset.csort === rkCrossSort));
+  var upd = document.getElementById('rk-cross-updated');
+  if (upd) upd.textContent = (rkCrossLive && rkCrossLive.updated_label) ? ('更新于 ' + rkCrossLive.updated_label) : '';
 
-  const list = document.getElementById('rk-cross-list');
-  const empty = document.getElementById('rk-cross-empty');
-  const foot = document.getElementById('rk-cross-foot');
+  var seg = document.getElementById('rk-cross-sort-seg');
+  if (seg) seg.querySelectorAll('.rk-seg-btn').forEach(function (b) {
+    b.classList.toggle('active', b.dataset.csort === rkCrossSort);
+  });
+
+  var list = document.getElementById('rk-cross-list');
+  var empty = document.getElementById('rk-cross-empty');
+  var foot = document.getElementById('rk-cross-foot');
+
+  if (!rkCrossLive) {
+    if (list) list.innerHTML = '';
+    if (empty) { empty.style.display = ''; empty.textContent = '正在从飞书同步…'; }
+    if (foot) foot.innerHTML = '';
+    return;
+  }
 
   if (!arr.length) {
     if (list) list.innerHTML = '';
-    if (empty) empty.style.display = '';
+    if (empty) { empty.style.display = ''; empty.textContent = '本月还没有连带登记（或还没填第二单订单号）'; }
     if (foot) foot.innerHTML = '';
     return;
   }
   if (empty) empty.style.display = 'none';
 
   if (list) {
-    list.innerHTML = arr.map((it, i) => {
-      const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1);
-      const cls = i < 3 ? ' top' + (i + 1) : '';
+    list.innerHTML = arr.map(function (it, i) {
+      var medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1);
+      var cls = i < 3 ? ' top' + (i + 1) : '';
       return '<div class="rk-cross-row' + cls + '">' +
         '<div class="rk-cross-medal">' + medal + '</div>' +
         '<div class="rk-cross-name">' + rkEsc(it.name) + '</div>' +
         '<div class="rk-cross-num"><b>' + it.count + '</b><span>成交数量</span></div>' +
-        '<div class="rk-cross-num amt"><b>¥' + it.amount.toLocaleString('zh-CN', { maximumFractionDigits: 2 }) + '</b><span>第二单销售额</span></div>' +
+        '<div class="rk-cross-num amt"><b>¥' + Number(it.amount || 0).toLocaleString('zh-CN', { maximumFractionDigits: 2 }) + '</b><span>第二单销售额</span></div>' +
       '</div>';
     }).join('');
   }
 
-  const totalCount = arr.reduce((s, x) => s + x.count, 0);
-  const totalAmount = arr.reduce((s, x) => s + x.amount, 0);
+  var totalCount = Number(rkCrossLive.total_count || 0);
+  var totalAmount = Number(rkCrossLive.total_amount || 0);
   if (foot) {
     foot.innerHTML = '本月本组合计 <b>' + totalCount + '</b> 笔 · 第二单 <b>¥' +
       totalAmount.toLocaleString('zh-CN', { maximumFractionDigits: 2 }) + '</b> · 上榜 <b>' + arr.length + '</b> 人' +
-      '<span style="margin-left:auto;color:var(--text-muted);">成交数量按第二单订单号计数（同号去重），销售额按第二单金额求和</span>';
+      '<span style="margin-left:auto;color:var(--text-muted);">数据来自飞书在线表 · 成交数量按第二单订单号计数（同号去重）</span>';
   }
 }
 
-// 兜底轮询：Realtime 偶发断线时也能保证「实时」
+// 30 秒轮询（页面可见 + 停在 2 组排名页时才拉）
 function rkCrossPollStart() {
   if (window._rkCrossPoll) return;
-  window._rkCrossPoll = setInterval(() => {
+  window._rkCrossPoll = setInterval(function () {
     if (currentPage !== 'ranking' || document.hidden) return;
-    Promise.resolve(loadCrossSalesFromDB(true)).then(() => rkRenderCross()).catch(() => {});
-  }, 60000);
+    if (!rkCrossVisible()) return;
+    rkCrossLoad(false);
+  }, 30000);
 }
+
 
 function rkRenderFilterBar() {
   const seg = document.getElementById('rk-view-seg');
@@ -9302,14 +9346,6 @@ function subscribeCrossSales() {
   }
   crossSalesSub = supabase.channel('cross-sales-changes')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'cross_sales' }, () => {
-      // ★ 2026-12-11：排名页的「连带成交实时榜」也吃这条推送——登记保存后 1 秒内更新
-      if (currentPage === 'ranking') {
-        clearTimeout(window._rkCrossTimer);
-        window._rkCrossTimer = setTimeout(() => {
-          Promise.resolve(loadCrossSalesFromDB(true)).then(() => rkRenderCross()).catch(() => {});
-        }, 800);
-        return;
-      }
       if (currentPage !== 'cross-sales') return; // 非本页时不浪费全量重拉
       clearTimeout(window._csLoadTimer);
       window._csLoadTimer = setTimeout(() => {
@@ -12299,8 +12335,8 @@ function switchPage(page) {
   if (page === 'requests') { loadRequests(); renderReqForm(); subscribeRequests(); }
   if (page === 'ranking') {
     rkBindOnce(); rkReload(false); subscribeRanking();
-    subscribeCrossSales();     // ★ 连带登记表也订阅上，排名页的连带榜才能实时刷新
-    rkCrossPollStart();        // 60s 兜底轮询（Realtime 偶发断线时兜住）
+    rkCrossLoad(false);        // ★ 连带榜：进页先拉一次飞书快照
+    rkCrossPollStart();        // 之后每 30s 轮询（飞书在线表没有 webhook）
   }
   else if (currentPage !== 'ranking' && typeof rkCarouselKill === 'function') rkCarouselKill();
   if (page === 'cross-sales') {
