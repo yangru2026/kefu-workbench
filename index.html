@@ -6737,7 +6737,12 @@ function rkSetGroup(g) { rkGroup = g; rkRender(); }
 // 只聚焦某一家店（'' = 全部店铺）
 function rkSetShopFocus(v) { rkShopFocus = v || ''; rkRender(); }
 // 平台筛选切换：收窄到某平台；若当前聚焦的店不属于「本组考核店∩该平台」则清空聚焦
+// ★ 2026-12-11 茹姐：「只看平台」只有 B组（售前2组）在「按人看」时才需要。
+//   B组同时负责抖音3店 + 拼多多1-6店，抖音体量大，合在一起看会把拼多多的不达标掩盖掉；
+//   A/C 组是单一平台，这个开关没有意义 → 其他组、以及「按店看」一律不显示、不生效。
+function rkPlatformAvailable() { return rkGroup === '售前2组' && rkGroupBy === 'person'; }
 function rkSetPlatform(v) {
+  if (!rkPlatformAvailable()) { rkPlatform = ''; rkRender(); return; }
   rkPlatform = v || '';
   // 只有切到「具体平台」时才清理聚焦；切回「全部平台」保留聚焦
   if (rkPlatform && rkShopFocus) {
@@ -7360,6 +7365,8 @@ async function rkTargetSave(btn) {
 
 function rkRender() {
   if (!rkAllRows.length) { rkEmpty('还没有排名数据。先跑一次同步脚本把看板数据灌进 Supabase 吧。'); return; }
+  // ★ 2026-12-11：切组 / 切到「按店看」时自动退出平台筛选，避免残留一个看不见的筛选条件
+  if (!rkPlatformAvailable()) rkPlatform = '';
   const raw = rkCurrentRows();
   // 按店看时强制拆店；按人看时才受复选框控制
   if (rkGroupBy === 'shop') rkByShop = true;
@@ -7509,8 +7516,17 @@ function rkRenderFilterBar() {
   if (gb) gb.querySelectorAll('.rk-seg-btn').forEach(b =>
     b.classList.toggle('active', b.dataset.groupby === rkGroupBy));
   const ps = document.getElementById('rk-platform-seg');
-  if (ps) ps.querySelectorAll('.rk-seg-btn').forEach(b =>
-    b.classList.toggle('active', (b.dataset.platform || '') === rkPlatform));
+  if (ps) {
+    const _avail = rkPlatformAvailable();
+    ps.style.display = _avail ? '' : 'none';
+    // 本组没有该平台的考核店 → 隐藏对应按钮（B组没有天猫店，天猫按钮不出现）
+    ps.querySelectorAll('.rk-seg-btn').forEach(b => {
+      const p = b.dataset.platform || '';
+      const hasShop = !p || rkRankShops(rkGroup).some(s => rkPlatformOfShop(s) === p);
+      b.style.display = hasShop ? '' : 'none';
+      b.classList.toggle('active', p === rkPlatform);
+    });
+  }
   // 按店看时「按店拆分」强制勾选且不可取消
   const cb = document.getElementById('rk-byshop');
   if (cb) {
@@ -7626,7 +7642,12 @@ function rkRenderMeta(raw, rows) {
   //   （用户选中 9/15 却看整月，会误报「9/15 家店回齐」）。月累计改为直接说「数据截至哪天」。
   const st = rkDayStat.get(rkDate);
   let warn;
-  if (rkView !== 'day') {
+  // ★ 2026-12-11：选了平台时不要报「6/18 家店回传」——那是全店口径，会让人以为大量缺数据
+  if (rkPlatform) {
+    const _n = rkRankShops(rkGroup).filter(s => rkPlatformOfShop(s) === rkPlatform).length;
+    warn = '<span class="rk-chip rk-chip-ok">✅ 仅统计' +
+      String(RK_PLATFORM_LABEL[rkPlatform] || '').replace('仅', '') + ' ' + _n + ' 家店（其他平台不参与合计）</span>';
+  } else if (rkView !== 'day') {
     const mdays = Array.from(new Set(raw.map(r => String(r.work_date || '').slice(0, 10))))
       .filter(Boolean).sort();
     const lastD = mdays.length ? mdays[mdays.length - 1] : '';
@@ -7645,7 +7666,10 @@ function rkRenderMeta(raw, rows) {
   }
   el.innerHTML = '<span class="rk-chip">' + (rkView === 'day' ? '📅 日排名' : '📈 月累计') + '</span>' +
     '<span class="rk-chip">' + rkEsc(range) + '</span>' +
-    '<span class="rk-chip">' + (rkGroupBy === 'shop' ? '🏪 按店看 · 店内排名' : '👥 按人看 · 全店合计') + '</span>' +
+    '<span class="rk-chip">' + (rkGroupBy === 'shop'
+        ? '🏪 按店看 · 店内排名'
+        : (rkPlatform ? '👥 按人看 · ' + String(RK_PLATFORM_LABEL[rkPlatform] || '').replace('仅', '') + '合计'
+                      : '👥 按人看 · 全店合计')) + '</span>' +
     '<span class="rk-chip">' + rkEsc(rkGroup) + '</span>' +
     '<span class="rk-chip">' + (RK_PLATFORM_LABEL[rkPlatform] || '全部平台') + '</span>' +
     '<span class="rk-chip">' + people + ' 人 · ' + shops.size + ' 店 · ' + raw.length + ' 条明细</span>' +
@@ -8061,9 +8085,14 @@ function rkRenderTiles(raw) {
   // ══════════════════════════════════════════════════════════════
   const people = rkAggPerson(raw);
   const std = rkRankShops(rkGroup);   // ★ 2026-12-09：口径文案跟随「汇总口径」（1组4店）
-  const scope = std.length
-    ? '口径：本组 ' + std.length + ' 个店合计（小体量店仅按店看单独展示）'
-    : '口径：本组全部店铺合计';
+  // ★ 2026-12-11：选了平台时，文案必须写清「按哪几个店合计」——
+  //   只看拼多多 = 拼多多1~6店 汇总；只看抖音 = 抖音3店（本组只负责这一家）
+  const _pshops = rkPlatform ? std.filter(s => rkPlatformOfShop(s) === rkPlatform) : null;
+  const scope = rkPlatform
+    ? '口径：' + (RK_PLATFORM_LABEL[rkPlatform] || '') + ' ' + _pshops.length + ' 个店合计（' + _pshops.join(' / ') + '）'
+    : (std.length
+        ? '口径：本组 ' + std.length + ' 个店合计（小体量店仅按店看单独展示）'
+        : '口径：本组全部店铺合计');
   const curName = (rkPersonFocus && people.some(p => p.name === rkPersonFocus)) ? rkPersonFocus : '';
 
   // 标签：「🏆 看排名」+ 每个客服（名字后面带一个代表值方便辨识）
