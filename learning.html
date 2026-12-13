@@ -822,7 +822,7 @@ function isFlavorSec(ck, sec){
 function flavorPassCnt(ck, sec, action){ return recsOfC(ck,sec,action).filter(r=>r.passed).length; }
 function secDoneC(ck, sec){
   if(isFlavorSec(ck,sec)){
-    return flavorPassCnt(ck,sec,'flavor_name')>=2 && flavorPassCnt(ck,sec,'flavor_price')>=2;
+    return flavorPassCnt(ck,sec,'flavor_name')>=2;
   }
   if(recsOfC(ck,sec,'sign').length===0) return false;
   if(recsOfC(ck,sec,'summary').length===0) return false;
@@ -848,7 +848,7 @@ function readMinC(ck, sec){ const t=READ_MIN_TABLE[ck]||{}; return t[Number(sec)
 function courseDoneCnt(ck){ const c=COURSES.find(x=>x.key===ck); return c ? c.secs.filter((s,i)=>secDoneC(ck,String(i))).length : 0; }
 function secStatusC(ck, sec){
   if(secDoneC(ck,sec)) return { cls:'done', flag:'✅', label:'已完成' };
-  if(isFlavorSec(ck,sec) && (flavorPassCnt(ck,sec,'flavor_name')>0 || flavorPassCnt(ck,sec,'flavor_price')>0)){
+  if(isFlavorSec(ck,sec) && flavorPassCnt(ck,sec,'flavor_name')>0){
     return { cls:'doing', flag:'🟡', label:'进行中' };
   }
   const signed = recsOfC(ck,sec,'sign').length>0;
@@ -1109,24 +1109,22 @@ function render(){
   };
 }
 
-/* 花色记忆第 4 节：两个独立记忆环节，内容为空时只显示待主管配置 */
+/* 花色记忆第 4 节：本期只做「看图识花名」，价格环节暂不开放；内容为空时只显示待主管配置 */
 function renderFlavorSection(){
   const C = COURSE();
   const idx = Number(curSec);
   const s = C.secs[idx];
   const namePass = flavorPassCnt(curCourse,curSec,'flavor_name');
-  const pricePass = flavorPassCnt(curCourse,curSec,'flavor_price');
-  const nameDone = namePass>=2, priceDone = pricePass>=2;
+  const nameDone = namePass>=2;
   const node = (label, ok, cur) => '<span class="node '+(ok?'ok':(cur?'cur':''))+'">'+(ok?'✓':(cur?'●':'○'))+' '+label+'</span>';
   let h = '<div class="sec-head"><h2>'+esc(C.name)+' · 第 '+(idx+1)+' 节 · '+esc(s.name)+'</h2>'
     + '<p>'+esc(s.desc||'')+'</p>'
     + '<div class="flow">'+node('看图识花名 '+Math.min(namePass,2)+'/2',nameDone,!nameDone)+'<span class="arrow">→</span>'
-    + node('看花名报到手价 '+Math.min(pricePass,2)+'/2',priceDone,!priceDone)+'<span class="arrow">→</span>'
-    + node('解锁结业考核',nameDone&&priceDone,false)+'</div></div>';
+    + node('解锁结业考核',nameDone,false)+'</div></div>';
 
   if(!flavorItems.length){
     h += '<div class="flavor-empty"><div class="big">🌼</div><h3>待主管配置</h3>'
-      + '<p>花色记忆内容尚未配置。主管填入「花名、别名、图片、到手价」后，这里会自动出题。<br>'
+      + '<p>花色记忆内容尚未配置。主管填入「花名、图片」后，这里会自动出题。<br>'
       + '在内容配置好之前，本环节不会判定为已完成，也不会解锁结业考核。</p></div>';
     $('content').innerHTML=h;
     return;
@@ -1136,14 +1134,10 @@ function renderFlavorSection(){
     + '<div class="flavor-card '+(nameDone?'done':'')+'"><h3>🖼️ 看图识花名 <span class="flavor-count">'+Math.min(namePass,2)+'/2</span></h3>'
     + '<p>看佩戴图输入正式花名；常见空格、标点和大小写差异不影响判定，也可以使用主管配置的别名。</p>'
     + '<div class="act-row"><button class="btn '+(nameDone?'btn-ghost':'btn-primary')+'" id="bFlavorName">'+(nameDone?'✓ 已过关 · 再练一题':'开始看图识花名')+'</button></div></div>'
-    + '<div class="flavor-card '+(priceDone?'done':'')+'"><h3>💰 看花名报到手价 <span class="flavor-count">'+Math.min(pricePass,2)+'/2</span></h3>'
-    + '<p>看到花名后输入这张卡的<b>到手价</b>。只认金额，不认日常价；¥、元和千分位格式不影响判定。</p>'
-    + '<div class="act-row"><button class="btn '+(priceDone?'btn-ghost':'btn-primary')+'" id="bFlavorPrice">'+(priceDone?'✓ 已过关 · 再练一题':'开始看花名报价格')+'</button></div></div>'
     + '</div>'
-    + '<div class="actions" style="margin-top:16px"><h3>📌 过关规则</h3><div class="ahint">两个环节各答对 2 道即完成第 4 节。每题 3 分钟、超时自动提交、禁止粘贴；答案、耗时、超时和粘贴次数都会留痕。答错后会显示正确内容，可以立即再练。</div></div>';
+    + '<div class="actions" style="margin-top:16px"><h3>📌 过关规则</h3><div class="ahint">看图识花名答对 2 道即完成第 4 节。每题 3 分钟、超时自动提交、禁止粘贴；答案、耗时、超时和粘贴次数都会留痕。答错后会显示正确内容，可以立即再练。</div></div>';
   $('content').innerHTML=h;
   $('bFlavorName').onclick=()=>openFlavorModal('flavor_name',()=>render());
-  $('bFlavorPrice').onclick=()=>openFlavorModal('flavor_price',()=>render());
 }
 
 function normFlavorName(s){
