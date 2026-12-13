@@ -112,7 +112,7 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&am
 function fmtTime(ts){ if(!ts)return ''; const d=new Date(ts),p=n=>String(n).padStart(2,'0'); return (d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes()); }
 function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2000); }
 
-let sb=null, isAdmin=false, allRecords=[], staff=[];
+let sb=null, isAdmin=false, allRecords=[], staff=[], flavorItems=[], flavorTotal=0;
 try { sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); }
 catch(e){ console.error('supabase 未加载', e); }
 
@@ -137,12 +137,15 @@ async function checkAuth(){
 }
 
 async function loadData(){
-  const [rr, pp] = await Promise.all([
+  const [rr, pp, ff] = await Promise.all([
     sb.from('learning_records').select('*').eq('page_key', PAGE_KEY).order('created_at', { ascending:true }),
-    sb.from('profiles').select('id,name,real_name,group_name,role,status').neq('role','admin')
+    sb.from('profiles').select('id,name,real_name,group_name,role,status').neq('role','admin'),
+    sb.from('training_flavor_items').select('id,name,active').eq('active', true)
   ]);
   if(rr.error){ toast('学习记录加载失败：'+rr.error.message); return; }
   allRecords = rr.data || [];
+  flavorItems = (ff && ff.data) || [];
+  flavorTotal = flavorItems.length;
   staff = (pp.data || []).filter(p => p.status === 'active' || !p.status);
   // 组别筛选项
   const groups = Array.from(new Set(staff.map(p=>p.group_name).filter(Boolean))).sort();
@@ -155,17 +158,21 @@ function recsOf(uid, sec, action){ return allRecords.filter(r => r.user_id===uid
 
 function passedCount(p, sec){ return recsOf(p.id, sec, 'chat').filter(r=>r.passed).length; }
 function flavorPassed(p, action){ return recsOf(p.id, '3', action).filter(r=>r.passed).length; }
+/* ★2026-12-13：花色记忆要全部认对才过。已认对的花色按 payload.item_id 去重；总数=当前 active 花色数 */
+function flavorPassedIds(p){ const s=new Set(); recsOf(p.id,'3','flavor_name').filter(r=>r.passed).forEach(r=>{const id=r.payload&&r.payload.item_id;if(id)s.add(String(id));}); return s; }
+function flavorDoneCnt(p){ const passed=flavorPassedIds(p); return flavorTotal>0 ? flavorItems.filter(d=>passed.has(String(d.id))).length : passed.size; }
 function sectionComplete(p, sec){
-  if(sec==='3') return flavorPassed(p,'flavor_name')>=2;
+  if(sec==='3') return flavorTotal>0 && flavorDoneCnt(p)>=flavorTotal;
   return recsOf(p.id,sec,'sign').length>0 && recsOf(p.id,sec,'summary').length>0 && passedCount(p,sec)>=2;
 }
 function sectionCell(p, sec){
   if(sec==='3'){
-    const n=flavorPassed(p,'flavor_name');
-    const complete=n>=2;
+    const n=flavorDoneCnt(p);
+    const need=flavorTotal;
+    const complete=need>0 && n>=need;
     const txt=complete?'✅ 完成':(n?'🟡 进行中':'—');
     const cls=complete?'cell-ok':(n?'cell-warn':'cell-no');
-    return '<td class="'+cls+'">'+txt+'<div style="font-size:11px;color:#64748b;margin-top:3px">识名 '+Math.min(n,2)+'/2</div></td>';
+    return '<td class="'+cls+'">'+txt+'<div style="font-size:11px;color:#64748b;margin-top:3px">识名 '+n+'/'+(need||20)+'</div></td>';
   }
   const signed = recsOf(p.id, sec, 'sign').length>0;
   const summarized = recsOf(p.id, sec, 'summary').length>0;
