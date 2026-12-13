@@ -562,7 +562,7 @@ function crossGateAsk(reason) {
       +   '<br>如果今天确实凑不满，可以点下面第二个按钮先交日报，报告上会自动标「连带成交未达标」。' + '</div>'
       + '<div style="display:flex;flex-direction:column;gap:9px;">'
       +   '<button id="cg-go" class="btn btn-primary" style="padding:10px 18px;">🛒 去登记连带成交</button>'
-      +   '<button id="cg-skip" class="btn btn-ghost" style="padding:9px 18px;color:#b45309;">今天确实完不成，先交日报（标注未达标）</button>'
+      +   '<button id="cg-skip" class="btn-sm" style="padding:9px 18px;background:#fff;color:#b45309;border:1px solid #fcd34d;">今天确实完不成，先交日报（标注未达标）</button>'
       + '</div></div>';
     document.body.appendChild(mask);
     const done = ok => { try { mask.remove(); } catch (e) {} resolve(ok); };
