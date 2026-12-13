@@ -295,7 +295,7 @@ const COURSES = [
       {name:'品牌资质与信任背书', desc:'先把「我们是谁、怎么证明正品」讲清楚'},
       {name:'核心参数', desc:'含水量 / 基弧 / 度数换算 / 透氧，被问最多'},
       {name:'佩戴与护理常识', desc:'正反判断、浸泡、睡觉洗澡等纠结问题'},
-      {name:'花色记忆', desc:'看图识花名 + 看花名报到手价，两环节各答对 2 道', kind:'flavor'}
+      {name:'花色记忆', desc:'看图识花名，把在售花色全部认对才算过关', kind:'flavor'}
     ]},
   { key:'training-practical', name:'售前实战', tag:'第 2 门 · 进阶',
     secs:[
@@ -820,9 +820,26 @@ function isFlavorSec(ck, sec){
   return !!(c && i>=0 && c.secs[i].kind==='flavor');
 }
 function flavorPassCnt(ck, sec, action){ return recsOfC(ck,sec,action).filter(r=>r.passed).length; }
+/* ★2026-12-13（茹姐口径）：花色记忆不是「答对 2 道」就过，而是要**20 个花色全部认对**。
+   已认对的花色按 payload.item_id 去重（同一种花答对多次只算一个）；总数＝当前 active 花色数。 */
+function flavorPassedItemIds(ck, sec){
+  const s = new Set();
+  recsOfC(ck,sec,'flavor_name').filter(r=>r.passed).forEach(r=>{
+    const id = r.payload && r.payload.item_id;
+    if(id) s.add(String(id));
+  });
+  return s;
+}
+function flavorNeed(ck, sec){ return flavorItems.length; }
+function flavorDoneCnt(ck, sec){
+  const passed = flavorPassedItemIds(ck,sec);
+  return flavorItems.filter(d => passed.has(String(d.id))).length;
+}
 function secDoneC(ck, sec){
   if(isFlavorSec(ck,sec)){
-    return flavorPassCnt(ck,sec,'flavor_name')>=2;
+    /* 必须当前所有花色都认对过才算完成；花色库为空时不算完成 */
+    const need = flavorNeed(ck,sec);
+    return need>0 && flavorDoneCnt(ck,sec) >= need;
   }
   if(recsOfC(ck,sec,'sign').length===0) return false;
   if(recsOfC(ck,sec,'summary').length===0) return false;
@@ -848,7 +865,7 @@ function readMinC(ck, sec){ const t=READ_MIN_TABLE[ck]||{}; return t[Number(sec)
 function courseDoneCnt(ck){ const c=COURSES.find(x=>x.key===ck); return c ? c.secs.filter((s,i)=>secDoneC(ck,String(i))).length : 0; }
 function secStatusC(ck, sec){
   if(secDoneC(ck,sec)) return { cls:'done', flag:'✅', label:'已完成' };
-  if(isFlavorSec(ck,sec) && flavorPassCnt(ck,sec,'flavor_name')>0){
+  if(isFlavorSec(ck,sec) && flavorDoneCnt(ck,sec)>0){
     return { cls:'doing', flag:'🟡', label:'进行中' };
   }
   const signed = recsOfC(ck,sec,'sign').length>0;
@@ -1114,12 +1131,13 @@ function renderFlavorSection(){
   const C = COURSE();
   const idx = Number(curSec);
   const s = C.secs[idx];
-  const namePass = flavorPassCnt(curCourse,curSec,'flavor_name');
-  const nameDone = namePass>=2;
+  const nameNeed = flavorNeed(curCourse,curSec);
+  const namePass = flavorDoneCnt(curCourse,curSec);
+  const nameDone = nameNeed>0 && namePass>=nameNeed;
   const node = (label, ok, cur) => '<span class="node '+(ok?'ok':(cur?'cur':''))+'">'+(ok?'✓':(cur?'●':'○'))+' '+label+'</span>';
   let h = '<div class="sec-head"><h2>'+esc(C.name)+' · 第 '+(idx+1)+' 节 · '+esc(s.name)+'</h2>'
     + '<p>'+esc(s.desc||'')+'</p>'
-    + '<div class="flow">'+node('看图识花名 '+Math.min(namePass,2)+'/2',nameDone,!nameDone)+'<span class="arrow">→</span>'
+    + '<div class="flow">'+node('看图识花名 '+namePass+'/'+nameNeed,nameDone,!nameDone)+'<span class="arrow">→</span>'
     + node('解锁结业考核',nameDone,false)+'</div></div>';
 
   if(!flavorItems.length){
@@ -1131,11 +1149,11 @@ function renderFlavorSection(){
   }
 
   h += '<div class="flavor-grid">'
-    + '<div class="flavor-card '+(nameDone?'done':'')+'"><h3>🖼️ 看图识花名 <span class="flavor-count">'+Math.min(namePass,2)+'/2</span></h3>'
+    + '<div class="flavor-card '+(nameDone?'done':'')+'"><h3>🖼️ 看图识花名 <span class="flavor-count">'+namePass+'/'+nameNeed+'</span></h3>'
     + '<p>看佩戴图输入正式花名；常见空格、标点和大小写差异不影响判定，也可以使用主管配置的别名。</p>'
-    + '<div class="act-row"><button class="btn '+(nameDone?'btn-ghost':'btn-primary')+'" id="bFlavorName">'+(nameDone?'✓ 已过关 · 再练一题':'开始看图识花名')+'</button></div></div>'
+    + '<div class="act-row"><button class="btn '+(nameDone?'btn-ghost':'btn-primary')+'" id="bFlavorName">'+(nameDone?'✓ 已全部认对 · 再练一题':'开始看图识花名')+'</button></div></div>'
     + '</div>'
-    + '<div class="actions" style="margin-top:16px"><h3>📌 过关规则</h3><div class="ahint">看图识花名答对 2 道即完成第 4 节。每题 3 分钟、超时自动提交、禁止粘贴；答案、耗时、超时和粘贴次数都会留痕。答错后会显示正确内容，可以立即再练。</div></div>';
+    + '<div class="actions" style="margin-top:16px"><h3>📌 过关规则</h3><div class="ahint">要把 '+nameNeed+' 个在售花色全部认对才算完成第 4 节（同一种花答对一次即算过，答错会重新抽到）。每题 3 分钟、超时自动提交、禁止粘贴；答案、耗时、超时和粘贴次数都会留痕。答错后会显示正确内容，可以立即再练。</div></div>';
   $('content').innerHTML=h;
   $('bFlavorName').onclick=()=>openFlavorModal('flavor_name',()=>render());
 }
@@ -1164,7 +1182,15 @@ function openFlavorModal(stage,onDone){
   const isName=stage==='flavor_name';
   const pool=flavorItems.filter(d=>d && d.name && (isName ? d.image_url : d.deal_price!=null));
   if(!pool.length){ toast('花色记忆内容待主管配置'); return; }
-  const d=pool[Math.floor(Math.random()*pool.length)];
+  /* ★2026-12-13：要全部认对才过。优先抽「还没认对」的花色，避免随机重复把 20 个凑齐拖太久；
+     全部认对后再从全库随机（自由复习）。 */
+  let pickPool = pool;
+  if(isName){
+    const passed = flavorPassedItemIds(curCourse,curSec);
+    const rest = pool.filter(d => !passed.has(String(d.id)));
+    if(rest.length) pickPool = rest;
+  }
+  const d=pickPool[Math.floor(Math.random()*pickPool.length)];
   const mask=document.createElement('div'); mask.className='ls-mask';
   const title=isName?'🖼️ 看图识花名':'💰 看花名报到手价';
   const prompt=isName?'看图片，输入这张花色对应的正式花名。':'看花名，输入这张卡的到手价。';
@@ -1201,12 +1227,20 @@ function openFlavorModal(stage,onDone){
     const pass=isName?matchFlavorName(answer,d):matchFlavorPrice(answer,d);
     const dailyHit=!isName && !pass && d.daily_price!=null && Math.abs(numOfFlavorPrice(answer)-numOfFlavorPrice(d.daily_price))<0.009;
     const expected=isName?d.name:('¥'+numOfFlavorPrice(d.deal_price));
+    /* 认对后给出「已认对 X/Y」的进度，让学员知道还差多少个花色 */
+    let progTip='';
+    if(isName){
+      const need=flavorNeed(curCourse,curSec);
+      const had=flavorPassedItemIds(curCourse,curSec).has(String(d.id));
+      const doneNow=flavorDoneCnt(curCourse,curSec) + (pass && !had ? 1 : 0);
+      progTip='<div class="answer">已认对 '+Math.min(doneNow,need)+' / '+need+' 个花色'+(doneNow>=need?'　🎉 全部认对，本节完成！':'')+'</div>';
+    }
     let fb='<div class="flavor-fb '+(pass?'right':'wrong')+'">'
       + (pass?'✅ 判定：正确':'❌ 判定：不正确')+'　用时 '+elapsed+'s'
       + (timeout?' ⏰ 已超时自动提交':'')
       + (pasteTries?'　⚠️ 尝试粘贴 '+pasteTries+' 次':'')
       + (dailyHit?'<br>你报的是日常价，本题考核的是<b>到手价</b>。':'')
-      + '<div class="answer">正确内容：'+esc(expected)+'</div></div>';
+      + '<div class="answer">正确内容：'+esc(expected)+'</div>'+progTip+'</div>';
     mask.querySelector('#flavorFb').innerHTML=fb;
     const saved = await writeRecord(stage,curSec,{
       stage, item_id:d.id, item_name:d.name, answer, expected,
