@@ -469,13 +469,16 @@ function renderDailyReportCard(r) {
    计数口径：cross_sales 当天 + 本人 + 真的填了第二单（第二单订单号或第二单金额>0），
    空行草稿不算。查询失败返回 null（宁可不拦，也不能因为网络问题让人交不了日报）。 */
 const CROSS_DAILY_TARGET = 5;
-const CROSS_TARGET_GROUP = '售前2组';
+// 注意：profiles.group_name 在库里是 A组 / B组 / C组，排名页才叫「售前1/2/3组」，
+// 二组 = B组（2026-12-13 实测库里的取值后确认），两种写法都要认，别只认一个。
+const CROSS_TARGET_GROUPS = ['B组', '售前2组', 'B'];
 
 function isCrossTargetUser() {
   try {
     if (!currentProfile) return false;
     if (currentProfile.role === 'admin') return false;
-    return (currentProfile.group_name || '').trim() === CROSS_TARGET_GROUP;
+    const g = String(currentProfile.group_name || '').trim().toUpperCase().replace(/\s+/g, '');
+    return CROSS_TARGET_GROUPS.some(x => x.toUpperCase() === g);
   } catch (e) { return false; }
 }
 
@@ -486,11 +489,20 @@ async function getMyCrossTodayCount() {
     if (!name) return null;
     const today = dailyLocalDate();
     const { data, error } = await supabase.from('cross_sales')
-      .select('id,second_order_no,second_amount')
+      .select('id,second_order_no,second_amount,team')
       .eq('record_date', today)
       .eq('staff_name', name);
     if (error) { console.warn('[crossTarget] 读取失败:', error.message); return null; }
-    return (data || []).filter(r => String(r.second_order_no || '').trim() || Number(r.second_amount) > 0).length;
+    // 同名不同组（A组/二组都有「小雷」）：按组别再卡一道，team 为空的老数据仍算本人
+    const myG = String(currentProfile.group_name || '').trim().toUpperCase().replace(/\s+/g, '');
+    const myTeams = [myG, myG === 'B组' ? '售前2组' : 'B组'].filter(Boolean);
+    return (data || []).filter(r => {
+      const fit = String(r.second_order_no || '').trim() || Number(r.second_amount) > 0;   // 真填了第二单才算
+      if (!fit) return false;
+      const t = String(r.team || '').trim().toUpperCase().replace(/\s+/g, '');
+      if (!t) return true;
+      return myTeams.some(x => x.toUpperCase() === t);
+    }).length;
   } catch (e) { console.warn('[crossTarget]', e); return null; }
 }
 
