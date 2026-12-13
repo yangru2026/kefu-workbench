@@ -140,7 +140,7 @@ async function loadData(){
   const [rr, pp, ff] = await Promise.all([
     sb.from('learning_records').select('*').eq('page_key', PAGE_KEY).order('created_at', { ascending:true }),
     sb.from('profiles').select('id,name,real_name,group_name,role,status').neq('role','admin'),
-    sb.from('training_flavor_items').select('id,name,active').eq('active', true)
+    sb.from('training_flavor_items').select('id,name,active,image_url,deal_price,throw_type,axis_type').eq('active', true)
   ]);
   if(rr.error){ toast('学习记录加载失败：'+rr.error.message); return; }
   allRecords = rr.data || [];
@@ -158,21 +158,47 @@ function recsOf(uid, sec, action){ return allRecords.filter(r => r.user_id===uid
 
 function passedCount(p, sec){ return recsOf(p.id, sec, 'chat').filter(r=>r.passed).length; }
 function flavorPassed(p, action){ return recsOf(p.id, '3', action).filter(r=>r.passed).length; }
-/* ★2026-12-13：花色记忆要全部认对才过。已认对的花色按 payload.item_id 去重；总数=当前 active 花色数 */
-function flavorPassedIds(p){ const s=new Set(); recsOf(p.id,'3','flavor_name').filter(r=>r.passed).forEach(r=>{const id=r.payload&&r.payload.item_id;if(id)s.add(String(id));}); return s; }
-function flavorDoneCnt(p){ const passed=flavorPassedIds(p); return flavorTotal>0 ? flavorItems.filter(d=>passed.has(String(d.id))).length : passed.size; }
+/* ★2026-12-08：花色记忆 = 5 个环节，各环节「本环节题池里所有花色都答对一次」才算过。
+   已答对的按 payload.item_id 去重；题池按花色自身有没有这项数据来取（和学员端一致）。 */
+var FB_STAGES = [
+  { key:'flavor_name',  label:'识名', ok:d=>!!d.image_url },
+  { key:'flavor_price', label:'价',   ok:d=>d.deal_price!=null && Number(d.deal_price)>0 },
+  { key:'flavor_throw', label:'抛期', ok:d=>d.throw_type==='日抛'||d.throw_type==='半年抛' },
+  { key:'flavor_both',  label:'双抛', ok:d=>!!d.throw_type },
+  { key:'flavor_axis',  label:'轴位', ok:d=>!!d.axis_type }
+];
+function fbPassedIds(p, action){
+  const s=new Set();
+  recsOf(p.id,'3',action).filter(r=>r.passed).forEach(r=>{
+    const id=r.payload&&r.payload.item_id; if(id) s.add(String(id));
+  });
+  return s;
+}
+function fbProg(p, st){
+  const pool = flavorItems.filter(d=>d && d.name && st.ok(d));
+  const passed = fbPassedIds(p, st.key);
+  return { need:pool.length, done:pool.filter(d=>passed.has(String(d.id))).length };
+}
+function fbAllProgs(p){ return FB_STAGES.map(st=>({ st, pr:fbProg(p,st) })); }
+function flavorDoneCnt(p){ return fbProg(p, FB_STAGES[0]).done; }
 function sectionComplete(p, sec){
-  if(sec==='3') return flavorTotal>0 && flavorDoneCnt(p)>=flavorTotal;
+  if(sec==='3'){
+    const all = fbAllProgs(p);
+    if(all.some(x=>x.pr.need===0)) return false;
+    return all.every(x=>x.pr.done>=x.pr.need);
+  }
   return recsOf(p.id,sec,'sign').length>0 && recsOf(p.id,sec,'summary').length>0 && passedCount(p,sec)>=2;
 }
 function sectionCell(p, sec){
   if(sec==='3'){
-    const n=flavorDoneCnt(p);
-    const need=flavorTotal;
-    const complete=need>0 && n>=need;
-    const txt=complete?'✅ 完成':(n?'🟡 进行中':'—');
-    const cls=complete?'cell-ok':(n?'cell-warn':'cell-no');
-    return '<td class="'+cls+'">'+txt+'<div style="font-size:11px;color:#64748b;margin-top:3px">识名 '+n+'/'+(need||20)+'</div></td>';
+    const all = fbAllProgs(p);
+    const okCnt = all.filter(x=>x.pr.need>0 && x.pr.done>=x.pr.need).length;
+    const complete = all.length>0 && all.every(x=>x.pr.need>0 && x.pr.done>=x.pr.need);
+    const anyProg = all.some(x=>x.pr.done>0);
+    const txt=complete?'✅ 完成':(anyProg?'🟡 '+okCnt+'/'+all.length+' 环节':'—');
+    const cls=complete?'cell-ok':(anyProg?'cell-warn':'cell-no');
+    const line = all.map(x=>x.st.label+' '+x.pr.done+'/'+x.pr.need).join('　');
+    return '<td class="'+cls+'">'+txt+'<div style="font-size:11px;color:#64748b;margin-top:3px;line-height:1.6">'+line+'</div></td>';
   }
   const signed = recsOf(p.id, sec, 'sign').length>0;
   const summarized = recsOf(p.id, sec, 'summary').length>0;
@@ -255,16 +281,16 @@ window.showDetail = function(uid, name){
         + (r.payload.paste ? ' <span class="chip warn">粘贴'+r.payload.paste+'次</span>' : '')
         + (red ? ' <span class="chip red">踩红线</span>' : '');
     }
-    if(r.action==='flavor_name' || r.action==='flavor_price'){
+    if(/^flavor_/.test(r.action)){
       extra = (r.payload&&r.payload.item_name?'（'+esc(r.payload.item_name)+'）':'')
         + (r.payload&&r.payload.elapsed!=null ? '　用时 '+r.payload.elapsed+'s' : '')
         + (r.payload&&r.payload.timeout ? ' <span class="chip warn">超时</span>' : '')
         + (r.payload&&r.payload.paste ? ' <span class="chip warn">粘贴'+r.payload.paste+'次</span>' : '');
     }
     h += '<div class="ev">'+fmtTime(r.created_at)+'　'+esc(secName)+'　'
-      + ({sign:'签收',quiz:'过关抽题(旧)',chat:'场景过关',summary:'学后总结',flavor_name:'🖼️ 看图识花名',flavor_price:'💰 报到手价',exam:'🏁 结业考核',exam_q:'考核答题'}[r.action]||r.action)+'　'
+      + ({sign:'签收',quiz:'过关抽题(旧)',chat:'场景过关',summary:'学后总结',flavor_name:'🖼️ 看图识花名',flavor_price:'💰 报到手价',flavor_throw:'📅 日抛还是半年抛',flavor_both:'🔁 两个抛期都有吗',flavor_axis:'🎯 定轴还是普通',exam:'🏁 结业考核',exam_q:'考核答题'}[r.action]||r.action)+'　'
       + (r.passed?'<span class="chip ok">通过</span>':'<span class="chip warn">未过</span>')
-      + extra + (r.payload&&r.payload.reply?'<div style="margin-top:4px;color:#64748b">回复：'+esc(r.payload.reply).slice(0,120)+'</div>':'')      + ((r.action==='flavor_name'||r.action==='flavor_price')&&r.payload&&r.payload.answer!=null?'<div style="margin-top:4px;color:#64748b">答案：'+esc(r.payload.answer)+'　正确：'+esc(r.payload.expected||'')+'</div>':'')+'</div>';
+      + extra + (r.payload&&r.payload.reply?'<div style="margin-top:4px;color:#64748b">回复：'+esc(r.payload.reply).slice(0,120)+'</div>':'')      + (/^flavor_/.test(r.action)&&r.payload&&r.payload.answer!=null?'<div style="margin-top:4px;color:#64748b">答案：'+esc(r.payload.answer)+'　正确：'+esc(r.payload.expected||'')+'</div>':'')+'</div>';
   });
   d.innerHTML = h;
   d.scrollIntoView({ behavior:'smooth', block:'nearest' });
