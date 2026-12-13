@@ -15,9 +15,10 @@ const LIB_CACHE = VERSION + '-lib';
    原来缓存名只有 VERSION，一旦网络慢（>1.8s 超时）就会回退到「指向旧 Supabase 的旧 HTML」，
    表现就是花色素材 / 极氧花色速查 / 质检统计「读取失败」——而且请求根本没到新后端。
    现在只要换 BUILD，旧 HTML 缓存全部作废，永远不会再被回退出来。 */
-const BUILD = '20261213e';
+const BUILD = '20261213f';
 const PAGE_CACHE = VERSION + '-page-' + BUILD;
 const IMG_CACHE = 'kefu-sw-img-v1';   // 固定名：升级 SW 不清空已缓存花色图
+const META_CACHE = 'kefu-sw-meta';    // 记录上一次的 BUILD，用来判断「这是升级」还是「第一次安装」
 const IMG_MAX_ENTRIES = 800;
 const HTML_TIMEOUT = 1800;             // HTML 等网络的上限，超时就用缓存
 
@@ -59,9 +60,31 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
+    // 先看上一版 BUILD：有记录才算「升级」，第一次安装不打扰用户
+    let prevBuild = '';
+    try {
+      const mk = await caches.open(META_CACHE);
+      const r = await mk.match('/__build__');
+      if (r) prevBuild = (await r.text()) || '';
+    } catch (err) {}
+
     const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k !== LIB_CACHE && k !== PAGE_CACHE && k !== IMG_CACHE).map(k => caches.delete(k)));
+    await Promise.all(keys.filter(k => k !== LIB_CACHE && k !== PAGE_CACHE && k !== IMG_CACHE && k !== META_CACHE).map(k => caches.delete(k)));
     await self.clients.claim();
+
+    try {
+      const mk = await caches.open(META_CACHE);
+      await mk.put('/__build__', new Response(BUILD));
+    } catch (err) {}
+
+    /* ★2026-12-13：新版激活后通知所有已打开的页面（含未受控的），
+       页面收到后自己刷新一次 → 茹姐不用挨个教人按 Ctrl+F5。 */
+    if (prevBuild && prevBuild !== BUILD) {
+      try {
+        const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        list.forEach(c => { try { c.postMessage({ type: 'WB_UPDATED', build: BUILD }); } catch (err) {} });
+      } catch (err) {}
+    }
   })());
 });
 
