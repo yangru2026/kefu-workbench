@@ -1338,10 +1338,32 @@ function openFlavorModal(stage,onDone){
     const sendBtn=mask.querySelector('#flavorSend');
     if(sendBtn) sendBtn.disabled=true;
     mask.querySelectorAll('[data-cv]').forEach(b=>{ b.disabled=true; b.style.opacity='.55'; });
+    /* ★2026-12-13（茹姐）：这一环过完就顺手带到下一环，不用关弹窗、不用刷新工作台。
+       下一个环节按 FLAVOR_STAGES 顺序取「还没过的第一个」，已过的自动跳过。 */
+    const undone = FLAVOR_STAGES.filter(x=>{ const p=flavorProg(x,curCourse,curSec); return !(p.need>0 && p.done>=p.need); });
+    const nextDef = undone.filter(x=>x.key!==stage)[0] || null;
+    const allClear = undone.length===0;
+    const box=document.createElement('div');
+    box.style.cssText='margin-top:14px;display:flex;flex-direction:column;gap:8px';
+    if(allClear){
+      const tip=document.createElement('div');
+      tip.style.cssText='padding:12px 14px;border-radius:10px;background:#d1fae5;color:#065f46;font-weight:800;text-align:center;font-size:13.5px';
+      tip.textContent='🎉 五个环节全部过关，第 4 节完成，结业考核已解锁';
+      box.appendChild(tip);
+    } else if(nextDef && doneNow>=pr.need){
+      const nb=document.createElement('button');
+      nb.className='btn btn-primary';
+      nb.textContent='继续 → '+nextDef.icon+' '+nextDef.label;
+      nb.onclick=()=>{ mask.remove(); openFlavorModal(nextDef.key,onDone); };
+      box.appendChild(nb);
+    }
     const again=document.createElement('button');
-    again.className='btn btn-ghost'; again.textContent='再练一题'; again.style.marginTop='12px';
+    again.className='btn btn-ghost';
+    again.textContent = (nextDef && doneNow>=pr.need) ? '再练一遍「'+def.label+'」' : '再练一题';
+    again.style.fontSize='13px';
     again.onclick=()=>{ mask.remove(); openFlavorModal(stage,onDone); };
-    mask.querySelector('#flavorFb').appendChild(again);
+    box.appendChild(again);
+    mask.querySelector('#flavorFb').appendChild(box);
   }
   const sendBtn=mask.querySelector('#flavorSend');
   if(sendBtn) sendBtn.onclick=doSubmit;
