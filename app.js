@@ -463,8 +463,39 @@ function renderDailyReportCard(r) {
   `;
 }
 
-/* 日报门禁：①有未确认的质检记录 ②客户之声今日不足 5 条 → 拦截
-   返回 null=放行；字符串=拦截原因。检查本身出错时不拦截（避免网络抖动卡死日报）。 */
+/* ==================== 二组 · 连带成交每日 5 个（2026-12-13 茹姐需求） ====================
+   规则：售前2组客服每天必须登记 5 个连带成交，登记不满不能提交日报；
+   前置提醒 / 定时提醒在 index.html 里（crossTargetCheck），这里只提供计数与门禁。
+   计数口径：cross_sales 当天 + 本人 + 真的填了第二单（第二单订单号或第二单金额>0），
+   空行草稿不算。查询失败返回 null（宁可不拦，也不能因为网络问题让人交不了日报）。 */
+const CROSS_DAILY_TARGET = 5;
+const CROSS_TARGET_GROUP = '售前2组';
+
+function isCrossTargetUser() {
+  try {
+    if (!currentProfile) return false;
+    if (currentProfile.role === 'admin') return false;
+    return (currentProfile.group_name || '').trim() === CROSS_TARGET_GROUP;
+  } catch (e) { return false; }
+}
+
+async function getMyCrossTodayCount() {
+  try {
+    if (!window.supabase || typeof supabase.from !== 'function' || !currentProfile) return null;
+    const name = (currentProfile.name || currentProfile.real_name || '').trim();
+    if (!name) return null;
+    const today = dailyLocalDate();
+    const { data, error } = await supabase.from('cross_sales')
+      .select('id,second_order_no,second_amount')
+      .eq('record_date', today)
+      .eq('staff_name', name);
+    if (error) { console.warn('[crossTarget] 读取失败:', error.message); return null; }
+    return (data || []).filter(r => String(r.second_order_no || '').trim() || Number(r.second_amount) > 0).length;
+  } catch (e) { console.warn('[crossTarget]', e); return null; }
+}
+
+/* 日报门禁：①有未确认的质检记录 ②客户之声今日不足 5 条 ③二组连带成交不满 5 个 → 拦截
+   返回 null=放行；对象=拦截原因。检查本身出错时不拦截（避免网络抖动卡死日报）。 */
 async function dailyGateReason() {
   try {
     if (!currentProfile || !currentProfile.name) return null;
@@ -486,19 +517,71 @@ async function dailyGateReason() {
         return { type: 'voc', n: VOC_DAILY_LIMIT - c, msg: '今天的客户之声还没录满 ' + VOC_DAILY_LIMIT + ' 条（已录 ' + c + ' 条），先去「客户之声」补齐' };
       }
     }
+    // ③ 二组：连带成交今日不满 5 个（当天已点过「先交日报」的就不再拦，报告上会打未达标）
+    if (typeof isCrossTargetUser === 'function' && isCrossTargetUser()) {
+      const ackDate = (typeof window !== 'undefined') ? window.__crossShortAckDate : null;
+      if (ackDate !== dailyLocalDate()) {
+        const cn = await getMyCrossTodayCount();
+        if (cn != null && cn < CROSS_DAILY_TARGET) {
+          return {
+            type: 'cross', n: cn, left: CROSS_DAILY_TARGET - cn, target: CROSS_DAILY_TARGET,
+            msg: '今天连带成交还差 ' + (CROSS_DAILY_TARGET - cn) + ' 个（已登记 ' + cn + '/' + CROSS_DAILY_TARGET + '），登记满才能提交日报'
+          };
+        }
+      }
+    }
     return null;
   } catch (e) { console.warn('[dailyGate]', e); return null; }
 }
 
-function dailyGateShow(reason) {
+/* 门禁提示：质检/客户之声走老提示；二组连带成交不足改弹确认框，
+   让人当场二选一「去登记」或「确实完不成，先交日报（报告上标未达标）」。 */
+async function dailyGateShow(reason) {
+  if (!reason) return false;
+  if (reason.type === 'cross') return await crossGateAsk(reason);
   showToast(reason.msg);
   if (reason.type === 'qc' && typeof qcGateCheck === 'function') qcGateCheck();   // 弹出质检确认弹窗
+  return false;
+}
+
+function crossGateAsk(reason) {
+  return new Promise(resolve => {
+    const n = Number(reason.n) || 0;
+    const target = Number(reason.target) || CROSS_DAILY_TARGET;
+    const left = Math.max(0, target - n);
+    const mask = document.createElement('div');
+    mask.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:100050;display:flex;align-items:center;justify-content:center;padding:16px;';
+    mask.innerHTML =
+      '<div style="background:#fff;border-radius:16px;max-width:430px;width:100%;padding:22px 22px 18px;box-shadow:0 20px 60px rgba(0,0,0,.28);">'
+      + '<div style="font-size:17px;font-weight:800;color:#111827;margin-bottom:8px;">🛒 今日连带成交还没满 ' + target + ' 个</div>'
+      + '<div style="border:1px solid #fecaca;border-left:3px solid #ef4444;border-radius:10px;padding:12px 14px;margin-bottom:12px;background:#fef2f2;">'
+      +   '<div style="font-size:22px;font-weight:800;color:#b91c1c;line-height:1.2;">已登记 ' + n + ' / ' + target + '</div>'
+      +   '<div style="font-size:13px;color:#7f1d1d;margin-top:6px;">还差 <b>' + left + '</b> 个才能提交日报</div>'
+      + '</div>'
+      + '<div style="font-size:12.5px;color:#6b7280;line-height:1.7;margin-bottom:16px;">连带成交要在「🛒 连带成交登记」页登记，填了第二单订单号/第二单金额才算一个。'
+      +   '<br>如果今天确实凑不满，可以点下面第二个按钮先交日报，报告上会自动标「连带成交未达标」。' + '</div>'
+      + '<div style="display:flex;flex-direction:column;gap:9px;">'
+      +   '<button id="cg-go" class="btn btn-primary" style="padding:10px 18px;">🛒 去登记连带成交</button>'
+      +   '<button id="cg-skip" class="btn btn-ghost" style="padding:9px 18px;color:#b45309;">今天确实完不成，先交日报（标注未达标）</button>'
+      + '</div></div>';
+    document.body.appendChild(mask);
+    const done = ok => { try { mask.remove(); } catch (e) {} resolve(ok); };
+    mask.querySelector('#cg-go').onclick = () => {
+      done(false);
+      try { if (typeof switchPage === 'function') switchPage('cross-sales'); } catch (e) {}
+    };
+    mask.querySelector('#cg-skip').onclick = () => {
+      if (!confirm('确认今天连带成交只登记了 ' + n + ' 个就交日报？\\n\\n提交后日报模板上会显示「连带成交未达标（' + n + '/' + target + '）」，主管能看到。')) return;
+      try { window.__crossShortAckDate = dailyLocalDate(); } catch (e) {}
+      done(true);
+    };
+  });
 }
 
 async function openDailyForm() {
   if (!currentUser) { showToast('请先登录'); switchPage('login'); return; }
   const gate = await dailyGateReason();
-  if (gate) { dailyGateShow(gate); return; }
+  if (gate && !(await dailyGateShow(gate))) return;
   hideDailyPanes();
   document.getElementById('daily-form-area').style.display = '';
   document.getElementById('daily-date-label').textContent = new Date().toLocaleDateString('zh-CN');
@@ -744,6 +827,9 @@ function renderDailyResult(content) {
           return t>0&&i>0 ? sum+Math.max(0,Math.ceil(i*t/100-p)) : sum;
         },0)||'--'}</div></div>
         </div>
+        ${content.crossShort ? `<div style="margin-top:14px;padding:10px 12px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;text-align:center;">
+          <span style="font-size:14px;font-weight:800;color:#b91c1c;">⚠️ 连带成交未达标（${content.crossCount || 0}/${content.crossTarget || CROSS_DAILY_TARGET}）</span>
+        </div>` : ''}
         ${content.analysis ? `<div style="margin-top:14px;font-size:12px;color:#5a5a5a;background:#fcf7ef;padding:10px 12px;border-radius:8px;border-left:3px solid #c9a66b;"><strong style="color:#8a6d3b;">未成交分析：</strong>${escapeHtml(content.analysis)}</div>` : ''}
         ${content.followUp ? `<div style="margin-top:8px;font-size:12px;color:#5a5a5a;background:#f1f7f1;padding:10px 12px;border-radius:8px;border-left:3px solid #7ab87a;"><strong style="color:#4a7c4e;">催付：</strong>${escapeHtml(content.followUp)}</div>` : ''}
         ${content.feedback ? `<div style="margin-top:8px;font-size:12px;color:#5a5a5a;background:#eef2f7;padding:10px 12px;border-radius:8px;border-left:3px solid #7a9dc9;"><strong style="color:#3a5a8a;">反馈：</strong>${escapeHtml(content.feedback)}</div>` : ''}
@@ -759,7 +845,7 @@ function renderDailyResult(content) {
 async function submitDaily() {
   if (!currentUser) return;
   const gate = await dailyGateReason();
-  if (gate) { dailyGateShow(gate); return; }
+  if (gate && !(await dailyGateShow(gate))) return;
   const today = dailyLocalDate();
   const tbody = document.getElementById('daily-shop-tbody');
   const shops = [];
@@ -780,6 +866,17 @@ async function submitDaily() {
     followUp: document.getElementById('daily-followup').value.trim(),
     feedback: document.getElementById('daily-feedback').value.trim()
   };
+  // 二组：把当天连带成交登记数写进日报，未满就带上「未达标」标记（报告模板/截图都会显示）
+  try {
+    if (typeof isCrossTargetUser === 'function' && isCrossTargetUser()) {
+      const cn = await getMyCrossTodayCount();
+      if (cn != null) {
+        content.crossCount = cn;
+        content.crossTarget = CROSS_DAILY_TARGET;
+        if (cn < CROSS_DAILY_TARGET) content.crossShort = true;
+      }
+    }
+  } catch (e) { console.warn('[crossTarget] 日报标记失败', e); }
   const { error } = await supabase.from('daily_reports').upsert({
     user_id: currentUser.id,
     report_date: today,
@@ -1757,6 +1854,7 @@ function renderDailyReportCanvas(content) {
 
   let notesH = 0;
   const notes = [];
+  if (content && content.crossShort) notes.push({ title: '连带成交未达标：', text: '今日只登记了 ' + (content.crossCount || 0) + '/' + (content.crossTarget || CROSS_DAILY_TARGET) + ' 个', bg: '#fef2f2', border: '#ef4444', titleColor: '#b91c1c' });
   if (content && content.analysis) notes.push({ title: '未成交分析：', text: content.analysis, bg: '#fffbeb', border: '#f59e0b', titleColor: '#b45309' });
   if (content && content.followUp) notes.push({ title: '催付：', text: content.followUp, bg: '#f0fdf4', border: '#22c55e', titleColor: '#15803d' });
   if (content && content.feedback) notes.push({ title: '反馈：', text: content.feedback, bg: '#eff6ff', border: '#3b82f6', titleColor: '#1d4ed8' });
