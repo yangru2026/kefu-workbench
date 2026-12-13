@@ -156,16 +156,16 @@ function recsOf(uid, sec, action){ return allRecords.filter(r => r.user_id===uid
 function passedCount(p, sec){ return recsOf(p.id, sec, 'chat').filter(r=>r.passed).length; }
 function flavorPassed(p, action){ return recsOf(p.id, '3', action).filter(r=>r.passed).length; }
 function sectionComplete(p, sec){
-  if(sec==='3') return flavorPassed(p,'flavor_name')>=2 && flavorPassed(p,'flavor_price')>=2;
+  if(sec==='3') return flavorPassed(p,'flavor_name')>=2;
   return recsOf(p.id,sec,'sign').length>0 && recsOf(p.id,sec,'summary').length>0 && passedCount(p,sec)>=2;
 }
 function sectionCell(p, sec){
   if(sec==='3'){
-    const n=flavorPassed(p,'flavor_name'), q=flavorPassed(p,'flavor_price');
-    const complete=n>=2 && q>=2;
-    const txt=complete?'✅ 完成':(n||q?'🟡 进行中':'—');
-    const cls=complete?'cell-ok':(n||q?'cell-warn':'cell-no');
-    return '<td class="'+cls+'">'+txt+'<div style="font-size:11px;color:#64748b;margin-top:3px">识名 '+Math.min(n,2)+'/2 · 价格 '+Math.min(q,2)+'/2</div></td>';
+    const n=flavorPassed(p,'flavor_name');
+    const complete=n>=2;
+    const txt=complete?'✅ 完成':(n?'🟡 进行中':'—');
+    const cls=complete?'cell-ok':(n?'cell-warn':'cell-no');
+    return '<td class="'+cls+'">'+txt+'<div style="font-size:11px;color:#64748b;margin-top:3px">识名 '+Math.min(n,2)+'/2</div></td>';
   }
   const signed = recsOf(p.id, sec, 'sign').length>0;
   const summarized = recsOf(p.id, sec, 'summary').length>0;
