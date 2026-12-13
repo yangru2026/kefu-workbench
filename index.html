@@ -26,10 +26,61 @@
       navigator.serviceWorker.register('sw.js', { scope: './' }).then(function (reg) {
         // 有新版本时静默更新，下次打开生效
         if (reg && reg.update) { try { reg.update(); } catch (e) {} }
+        // ★2026-12-13：正开着的人也主动查一次更新（每 10 分钟），配合下面的广播实现「不用手按 Ctrl+F5」
+        try { setInterval(function () { try { reg.update(); } catch (e) {} }, 10 * 60 * 1000); } catch (e) {}
       }).catch(function (e) {
         console.warn('Service Worker 注册失败（不影响使用）:', e && e.message);
       });
     });
+
+    /* ★2026-12-13 茹姐要求「强制刷新一下其他人的工作台」：
+       新版 SW 激活后会广播 WB_UPDATED，这里收到就自动刷新页面一次（每台机器每个版本只刷一次）。
+       正在打字 / 正开着弹窗 / 子页在答题时不打断，改成底部一条「点这里刷新」的提示。 */
+    function wbBusy() {
+      try {
+        var ae = document.activeElement;
+        if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable)) return true;
+      } catch (e) {}
+      if (document.querySelector('.ls-mask, .modal-mask, .qc-mask')) return true;
+      var frames = document.querySelectorAll('iframe');
+      for (var i = 0; i < frames.length; i++) {
+        var doc = null;
+        try { doc = frames[i].contentDocument; } catch (e) { continue; }
+        if (!doc) continue;
+        try {
+          if (doc.querySelector('.ls-mask')) return true;
+          var a = doc.activeElement;
+          if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable)) return true;
+        } catch (e) {}
+      }
+      return false;
+    }
+    function wbAskReload(build) {
+      if (document.getElementById('wbUpdateBar')) return;
+      var bar = document.createElement('div');
+      bar.id = 'wbUpdateBar';
+      bar.textContent = '工作台已更新，点这里刷新';
+      bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:20px;z-index:99999;'
+        + 'background:#10B981;color:#fff;padding:10px 20px;border-radius:22px;font-size:13px;font-weight:600;'
+        + 'cursor:pointer;box-shadow:0 8px 24px rgba(16,185,129,.35)';
+      bar.onclick = function () {
+        try { sessionStorage.setItem('wb_applied_build', build); } catch (e) {}
+        location.reload();
+      };
+      document.body.appendChild(bar);
+    }
+    try {
+      navigator.serviceWorker.addEventListener('message', function (ev) {
+        var d = ev.data || {};
+        if (d.type !== 'WB_UPDATED' || !d.build) return;
+        var applied = '';
+        try { applied = sessionStorage.getItem('wb_applied_build') || ''; } catch (e) {}
+        if (applied === d.build) return;
+        if (wbBusy()) { wbAskReload(d.build); return; }
+        try { sessionStorage.setItem('wb_applied_build', d.build); } catch (e) {}
+        location.reload();
+      });
+    } catch (e) {}
   }
   // ⚠️ 2026-10-31 修复「supabase.from is not a function」（改组别保存失败、过几天又变回未分组的元凶）：
   // initSupabase 会把 window.supabase 覆盖成"客户端实例"（只有 .from，没有 .createClient）。
@@ -3948,12 +3999,12 @@ body {
   <!-- ===== 新人自学（所有客服可见，独立学习页，按顺序解锁） ===== -->
   <div class="page" id="page-learning" style="padding:0;overflow:hidden;flex-direction:column;">
     <!-- ⚠️ 每次改 learning.html 必须把 ?v= 一起改（否则浏览器/SW 一直用旧缓存，页面看不到更新） -->
-    <iframe id="learning-iframe" src="about:blank" data-src="learning.html?v=20261213e" style="flex:1;border:none;width:100%;"></iframe>
+    <iframe id="learning-iframe" src="about:blank" data-src="learning.html?v=20261213f" style="flex:1;border:none;width:100%;"></iframe>
   </div>
 
   <!-- ===== 自学进度看板（仅管理员，培训自学系统一期） ===== -->
   <div class="page" id="page-learning-board" style="padding:0;overflow:hidden;flex-direction:column;">
-    <iframe id="learning-board-iframe" src="about:blank" data-src="learning-board.html?v=20261213e" style="flex:1;border:none;width:100%;"></iframe>
+    <iframe id="learning-board-iframe" src="about:blank" data-src="learning-board.html?v=20261213f" style="flex:1;border:none;width:100%;"></iframe>
   </div>
 
   <!-- ===== 售前工作清单（打卡+提醒，仅管理员） ===== -->
