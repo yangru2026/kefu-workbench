@@ -3999,12 +3999,12 @@ body {
   <!-- ===== 新人自学（所有客服可见，独立学习页，按顺序解锁） ===== -->
   <div class="page" id="page-learning" style="padding:0;overflow:hidden;flex-direction:column;">
     <!-- ⚠️ 每次改 learning.html 必须把 ?v= 一起改（否则浏览器/SW 一直用旧缓存，页面看不到更新） -->
-    <iframe id="learning-iframe" src="about:blank" data-src="learning.html?v=20261213f" style="flex:1;border:none;width:100%;"></iframe>
+    <iframe id="learning-iframe" src="about:blank" data-src="learning.html?v=20261213g" style="flex:1;border:none;width:100%;"></iframe>
   </div>
 
   <!-- ===== 自学进度看板（仅管理员，培训自学系统一期） ===== -->
   <div class="page" id="page-learning-board" style="padding:0;overflow:hidden;flex-direction:column;">
-    <iframe id="learning-board-iframe" src="about:blank" data-src="learning-board.html?v=20261213f" style="flex:1;border:none;width:100%;"></iframe>
+    <iframe id="learning-board-iframe" src="about:blank" data-src="learning-board.html?v=20261213g" style="flex:1;border:none;width:100%;"></iframe>
   </div>
 
   <!-- ===== 售前工作清单（打卡+提醒，仅管理员） ===== -->
@@ -5179,6 +5179,7 @@ async function initSupabase() {
         updateAuthUI();
         startNotificationPolling();
         qcGateCheck();
+        crossTargetStart();     // 二组连带成交：上班就提醒 + 班内定时催
         loadScheduleFromDB();   // 登录恢复后加载排班（汇报页日报统计/排班页都读这块内存，2026-11-02 补）
       }
     } catch (se) {
@@ -5217,6 +5218,7 @@ async function initSupabase() {
         updateAuthUI();
         startNotificationPolling();
         qcGateCheck();
+        crossTargetStart();     // 二组连带成交：上班就提醒 + 班内定时催
         loadScheduleFromDB();   // 登录后加载排班（同上）
         loadTrainingPages();    // 培训专题页内容（进入页面时也会拉最新，这里预热缓存）
         subscribeTrainingPages();
@@ -10443,6 +10445,20 @@ function renderCSMyTodayCard() {
   document.getElementById('cs-mytoday-gap').textContent = s.rank === 1 ? '领先🥇' : (s.gap > 0 ? '¥' + Math.round(s.gap).toLocaleString() : '-');
   document.getElementById('cs-mytoday-count').textContent = s.myCount;
   const tip = document.getElementById('cs-mytoday-tip');
+  // 二组有「每日 5 个连带」硬指标，这里优先显示目标进度（口径与日报门禁一致：填了第二单才算）
+  const isTgt = (typeof isCrossTargetUser === 'function' && isCrossTargetUser());
+  if (isTgt) {
+    const tgt = (typeof CROSS_DAILY_TARGET === 'number') ? CROSS_DAILY_TARGET : 5;
+    const validCnt = crossSalesData.filter(r => r.record_date === s.today && r.staff_name === name
+      && (String(r.second_order_no || '').trim() || Number(r.second_amount) > 0)).length;
+    const leftN = Math.max(0, tgt - validCnt);
+    tip.textContent = leftN > 0
+      ? '🎯 今日连带目标 ' + tgt + ' 个：已登记 ' + validCnt + ' 个，还差 ' + leftN + ' 个（不满不能提交日报）'
+      : '✅ 今日连带目标已达标 ' + validCnt + '/' + tgt + '，日报可以正常提交';
+    tip.style.color = leftN > 0 ? '#b45309' : '#16a34a';
+    return;
+  }
+  tip.style.color = '';
   if (s.rank === 1) tip.textContent = '🎉 今天你暂列第一，保持住！';
   else if (s.hasRank && s.gap > 0) tip.textContent = '再冲 ¥' + Math.round(s.gap).toLocaleString() + ' 就能超过上一名 👆';
   else if (!s.hasRank) tip.textContent = '今天还没登记，点「➕ 极速登记」开冲～';
@@ -11816,6 +11832,7 @@ window.__activePopup = window.__activePopup || null;
 const POPUP_RETRY = {
   qcGate: () => { try { qcGateCheck(); } catch (e) {} },
   daily:  () => { try { dailyRemindCheck(); } catch (e) {} },
+  crossTarget: () => { try { crossTargetCheck(true); } catch (e) {} },
   duty:   () => { try { dutyRemindCheck(); } catch (e) {} },
   notice: () => { try { spMaybeShowNotice(); } catch (e) {} }
 };
@@ -18626,6 +18643,118 @@ window.dailyRemindSnooze = dailyRemindSnooze;
 window.dailyRemindClose = dailyRemindClose;
 window.dailyRemindCheck = dailyRemindCheck;
 
+/* ==================== 二组 · 连带成交每日 5 个（2026-12-13 茹姐） ====================
+   规则：售前2组客服每天必须登记 5 个连带成交，登记不满不能提交日报（门禁在 app.js）。
+   · 前置提醒：上班后第一次进工作台就弹一次，别等到快下班才知道今天要做 5 个
+   · 定时提醒：班次内每 2 小时查一次，未满就弹「还差 N 个」；下班前 1 小时再补一次
+   · 已达标 / 休 / 调 / 管理员 → 不弹；一天最多 5 次；「30 分钟后再提醒」半小时后再来
+   · 计数口径 = app.js getMyCrossTodayCount()（当天+本人+填了第二单） */
+const CROSS_SHIFT_WIN = { '早': [8, 16.5], '中': [13, 21], '晚': [16, 24] };
+const CROSS_REMIND_GAP = 2 * 60 * 60 * 1000;
+const CROSS_REMIND_MAX = 5;
+let crossTargetTimer = null;
+let crossTargetStarted = false;
+
+function crossTargetStart(){
+  if (crossTargetStarted) return;
+  crossTargetStarted = true;
+  setTimeout(function(){ crossTargetCheck(); }, 3500);   // 先让质检/公告弹完，别抢弹窗
+  if (crossTargetTimer) clearInterval(crossTargetTimer);
+  crossTargetTimer = setInterval(function(){ crossTargetCheck(); }, 15 * 60 * 1000);
+}
+
+async function crossTargetCheck(force){
+  try{
+    if (!window.supabase || typeof supabase.from !== 'function') return;
+    if (!currentProfile || !currentProfile.name) return;
+    if (typeof isCrossTargetUser !== 'function' || !isCrossTargetUser()) return;
+    const now = new Date();
+    const dateStr = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0');
+    const sk = 'crossTarget_' + dateStr;
+    let st = {};
+    try { st = JSON.parse(localStorage.getItem(sk) || '{}'); } catch(e) {}
+    if (st.done) return;
+    const n = await getMyCrossTodayCount();
+    if (n == null) return;
+    if (n >= CROSS_DAILY_TARGET){
+      st.done = true; st.count = n;
+      try { localStorage.setItem(sk, JSON.stringify(st)); } catch(e) {}
+      return;
+    }
+    const shift = await getMyTodayShift();
+    const win = shift ? CROSS_SHIFT_WIN[shift] : null;
+    if (!win) return;                                      // 休 / 调 / 没排班 → 不催
+    const mins = now.getHours() * 60 + now.getMinutes();
+    if (mins < win[0] * 60 || mins > win[1] * 60) return;   // 不在班次时间窗内
+    const leftMin = Math.round(win[1] * 60 - mins);
+    const nearEnd = leftMin > 0 && leftMin <= 60;           // 快下班了
+    if (!force && st.lastAt && (Date.now() - st.lastAt) < CROSS_REMIND_GAP && !nearEnd) return;
+    if (nearEnd && st.lastAt && (Date.now() - st.lastAt) < 25 * 60 * 1000) return;  // 别追着弹
+    if ((st.count || 0) >= CROSS_REMIND_MAX) return;
+    if (!popupAcquire('crossTarget', 75)) return;            // 有更高优先级弹窗 → 排队
+    st.count = (st.count || 0) + 1;
+    st.lastAt = Date.now();
+    try { localStorage.setItem(sk, JSON.stringify(st)); } catch(e) {}
+    renderCrossRemind(shift, n, leftMin, st.count);
+  }catch(e){ console.warn('[crossTarget]', e); }
+}
+
+function renderCrossRemind(shift, n, leftMin, times){
+  const overlay = document.getElementById('cross-remind-modal');
+  if (!overlay) { popupRelease('crossTarget'); return; }
+  const target = (typeof CROSS_DAILY_TARGET === 'number') ? CROSS_DAILY_TARGET : 5;
+  const left = Math.max(0, target - n);
+  const first = (times || 1) <= 1;
+  const win = CROSS_SHIFT_WIN[shift] || [8, 16.5];
+  const hh = Math.floor(leftMin / 60), mm = leftMin % 60;
+  const fit = String(shift) === '晚' ? '24:00' : (shift === '早' ? '16:30' : '21:00');
+  const d = DUTY_SHIFT_TEXT[shift] || {};
+  overlay.innerHTML =
+    '<div style="background:#fff;border-radius:16px;max-width:440px;width:92%;padding:22px 22px 18px;box-shadow:0 20px 60px rgba(0,0,0,.28);">'
+    + '<div style="font-size:17px;font-weight:800;color:var(--text);margin-bottom:10px;">' + (first ? '🛒 今天的连带成交任务' : '🛒 连带成交还没满 ' + target + ' 个') + '</div>'
+    + '<div style="border:1px solid #fed7aa;border-left:3px solid #f59e0b;border-radius:10px;padding:12px 14px;margin-bottom:10px;background:#fffbeb;">'
+    +   '<div style="font-size:13.5px;font-weight:700;color:var(--text);">您今日为「' + (d.name || shift + '班') + '」' + (d.time ? '（' + d.time + '）' : '') + '</div>'
+    +   '<div style="font-size:22px;font-weight:800;color:#b45309;line-height:1.3;margin-top:6px;">已登记 ' + n + ' / ' + target + '　还差 ' + left + ' 个</div>'
+    +   '<div style="font-size:12.5px;color:#92400e;margin-top:4px;">下班 ' + fit + ' 前要登记满 ' + target + ' 个，否则日报提交不了</div>'
+    + '</div>'
+    + '<div style="font-size:12.5px;color:var(--text-secondary);line-height:1.7;margin-bottom:14px;">'
+    +   (leftMin > 0 ? '距离下班还有 <b style="color:var(--text);">' + (hh > 0 ? hh + ' 小时 ' : '') + (mm > 0 ? mm + ' 分钟' : '') + '</b>，' : '')
+    +   '现在登记还来得及，填了第二单订单号/第二单金额才算一个。'
+    +   (times > 1 ? '<span style="color:#94a3b8;">（今日第 ' + times + ' 次提醒）</span>' : '') + '</div>'
+    + '<div style="display:flex;gap:10px;justify-content:center;">'
+    +   '<button class="btn-sm primary" style="padding:9px 20px;" onclick="crossRemindGo()">🛒 去登记</button>'
+    +   '<button class="btn-sm" style="padding:9px 20px;" onclick="crossRemindSnooze()">⏰ 30分钟后再提醒</button>'
+    + '</div></div>';
+  overlay.style.display = 'flex';
+}
+
+function crossRemindGo(){
+  popupRelease('crossTarget');
+  crossRemindClose();
+  try { switchPage('cross-sales'); } catch(e) {}
+}
+function crossRemindSnooze(){
+  const now = new Date();
+  const dateStr = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0');
+  const sk = 'crossTarget_' + dateStr;
+  try {
+    const st = JSON.parse(localStorage.getItem(sk) || '{}');
+    st.lastAt = Date.now() - CROSS_REMIND_GAP + 30 * 60 * 1000;   // 30 分钟后可再弹
+    localStorage.setItem(sk, JSON.stringify(st));
+  } catch(e) {}
+  popupRelease('crossTarget');
+  crossRemindClose();
+}
+function crossRemindClose(){
+  const o = document.getElementById('cross-remind-modal');
+  if (o) { o.style.display = 'none'; o.innerHTML = ''; }
+}
+window.crossTargetStart = crossTargetStart;
+window.crossTargetCheck = crossTargetCheck;
+window.crossRemindGo = crossRemindGo;
+window.crossRemindSnooze = crossRemindSnooze;
+window.crossRemindClose = crossRemindClose;
+
 function qcGateSevBadge(sev){
   const cls = sev === '严重需整改' ? '#dc2626' : sev === '严重问题' ? '#ea580c' : '#0d9488';
   const bg  = sev === '严重需整改' ? '#fef2f2' : sev === '严重问题' ? '#fff7ed' : '#ecfdf5';
@@ -18726,10 +18855,11 @@ async function qcGateRpc(ids){
 <div id="qc-gate-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:100000;align-items:center;justify-content:center;"></div>
 <div id="duty-remind-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:99998;align-items:center;justify-content:center;"></div>
 <div id="daily-remind-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:99997;align-items:center;justify-content:center;"></div>
+<div id="cross-remind-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:99996;align-items:center;justify-content:center;"></div>
 <!-- 今日日报 · 未完成名单弹窗（仿售后工作台待办弹窗，2026-11-03） -->
 <div id="daily-todo-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:99996;align-items:center;justify-content:center;"></div>
 
-<script src="app.js?v=20261106a"></script>
+<script src="app.js?v=20261213g"></script>
 
 <!-- Pattern Editor Modal -->
 <div class="modal-overlay" id="mod-pattern"undefined>
