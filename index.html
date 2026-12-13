@@ -3999,12 +3999,12 @@ body {
   <!-- ===== 新人自学（所有客服可见，独立学习页，按顺序解锁） ===== -->
   <div class="page" id="page-learning" style="padding:0;overflow:hidden;flex-direction:column;">
     <!-- ⚠️ 每次改 learning.html 必须把 ?v= 一起改（否则浏览器/SW 一直用旧缓存，页面看不到更新） -->
-    <iframe id="learning-iframe" src="about:blank" data-src="learning.html?v=20261213i" style="flex:1;border:none;width:100%;"></iframe>
+    <iframe id="learning-iframe" src="about:blank" data-src="learning.html?v=20261213j" style="flex:1;border:none;width:100%;"></iframe>
   </div>
 
   <!-- ===== 自学进度看板（仅管理员，培训自学系统一期） ===== -->
   <div class="page" id="page-learning-board" style="padding:0;overflow:hidden;flex-direction:column;">
-    <iframe id="learning-board-iframe" src="about:blank" data-src="learning-board.html?v=20261213i" style="flex:1;border:none;width:100%;"></iframe>
+    <iframe id="learning-board-iframe" src="about:blank" data-src="learning-board.html?v=20261213j" style="flex:1;border:none;width:100%;"></iframe>
   </div>
 
   <!-- ===== 售前工作清单（打卡+提醒，仅管理员） ===== -->
@@ -18710,6 +18710,7 @@ function renderCrossRemind(shift, n, leftMin, times){
   const first = (times || 1) <= 1;
   const win = CROSS_SHIFT_WIN[shift] || [8, 16.5];
   const hh = Math.floor(leftMin / 60), mm = leftMin % 60;
+  const leftTxt = ((hh > 0 ? hh + ' 小时' : '') + (mm > 0 ? (hh > 0 ? ' ' : '') + mm + ' 分钟' : '')) || '不到 1 分钟';
   const fit = String(shift) === '晚' ? '24:00' : (shift === '早' ? '16:30' : '21:00');
   const d = DUTY_SHIFT_TEXT[shift] || {};
   overlay.innerHTML =
@@ -18721,7 +18722,7 @@ function renderCrossRemind(shift, n, leftMin, times){
     +   '<div style="font-size:12.5px;color:#92400e;margin-top:4px;">下班 ' + fit + ' 前要登记满 ' + target + ' 个，否则日报提交不了</div>'
     + '</div>'
     + '<div style="font-size:12.5px;color:var(--text-secondary);line-height:1.7;margin-bottom:14px;">'
-    +   (leftMin > 0 ? '距离下班还有 <b style="color:var(--text);">' + (hh > 0 ? hh + ' 小时 ' : '') + (mm > 0 ? mm + ' 分钟' : '') + '</b>，' : '')
+    +   (leftMin > 0 ? '距离下班还有 <b style="color:var(--text);">' + leftTxt + '</b>，' : '')
     +   '现在登记还来得及，填了第二单订单号/第二单金额才算一个。'
     +   (times > 1 ? '<span style="color:#94a3b8;">（今日第 ' + times + ' 次提醒）</span>' : '') + '</div>'
     + '<div style="display:flex;gap:10px;justify-content:center;">'
@@ -18862,7 +18863,7 @@ async function qcGateRpc(ids){
 <!-- 今日日报 · 未完成名单弹窗（仿售后工作台待办弹窗，2026-11-03） -->
 <div id="daily-todo-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:99996;align-items:center;justify-content:center;"></div>
 
-<script src="app.js?v=20261213i"></script>
+<script src="app.js?v=20261213j"></script>
 
 <!-- Pattern Editor Modal -->
 <div class="modal-overlay" id="mod-pattern"undefined>
