@@ -466,8 +466,11 @@ function renderDailyReportCard(r) {
 /* ==================== 二组 · 连带成交每日 5 个（2026-12-13 茹姐需求） ====================
    规则：售前2组客服每天必须登记 5 个连带成交，登记不满不能提交日报；
    前置提醒 / 定时提醒在 index.html 里（crossTargetCheck），这里只提供计数与门禁。
-   计数口径：cross_sales 当天 + 本人 + 真的填了第二单（第二单订单号或第二单金额>0），
-   空行草稿不算。查询失败返回 null（宁可不拦，也不能因为网络问题让人交不了日报）。 */
+   计数数据源（2026-12-14 修）：茹姐实际在「飞书在线表」登记连带，工作台库 cross_sales 读不到，
+   导致飞书已登记却显示 0/5。改为优先读飞书实时快照（sync_cross_rank.py 每 1 分钟聚合到 OSS，
+   与登记入口同源），按 daily[今天][本人] 取值；快照不可用时回退 cross_sales；都失败返回 null
+   （宁可不拦，也不能因为网络问题让人交不了日报）。
+   有效口径：填了第二单（订单号或金额>0）才算，同一笔按第二单订单号去重，空行草稿不算。 */
 const CROSS_DAILY_TARGET = 5;
 // 注意：profiles.group_name 在库里是 A组 / B组 / C组，排名页才叫「售前1/2/3组」，
 // 二组 = B组（2026-12-13 实测库里的取值后确认），两种写法都要认，别只认一个。
@@ -482,12 +485,45 @@ function isCrossTargetUser() {
   } catch (e) { return false; }
 }
 
+// 飞书连带实时快照（茹姐登记入口），与 index.html 的 RK_CROSS_URL 同源
+const CROSS_FEISHU_SNAPSHOT = 'https://yangru-tools.oss-cn-hangzhou.aliyuncs.com/ranking/cross_rank.json';
+
+// 从飞书快照读当天本人的有效连带数；返回 null 表示「快照不可用」（区别于确定的 0）
+async function getMyCrossFromFeishu(name, today) {
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 6000);   // 网络慢时别拖住日报
+    let j;
+    try {
+      const r = await fetch(CROSS_FEISHU_SNAPSHOT + '?t=' + Date.now(), { cache: 'no-store', signal: ctl.signal });
+      if (!r.ok) return null;
+      j = await r.json();
+    } finally { clearTimeout(timer); }
+    if (!j || !j.daily || typeof j.daily !== 'object') return null;   // 老快照没 daily 字段 → 回退
+    const dayMap = j.daily[today];
+    if (!dayMap || typeof dayMap !== 'object') return 0;              // 今天有快照但此人没登记 = 0
+    // 名字精确匹配；快照里的客服名就是飞书「成交客服」列的花名
+    let n = 0;
+    Object.keys(dayMap).forEach(function (k) {
+      if (String(k).trim() === name) n += Number(dayMap[k]) || 0;
+    });
+    return n;
+  } catch (e) { console.warn('[crossTarget] 飞书快照读取失败，回退 cross_sales:', e && e.message); return null; }
+}
+
 async function getMyCrossTodayCount() {
   try {
-    if (!window.supabase || typeof supabase.from !== 'function' || !currentProfile) return null;
+    if (!currentProfile) return null;
     const name = (currentProfile.name || currentProfile.real_name || '').trim();
     if (!name) return null;
     const today = dailyLocalDate();
+
+    // ① 优先：飞书实时快照（唯一和茹姐登记入口同源的数据）
+    const feishuN = await getMyCrossFromFeishu(name, today);
+    if (feishuN != null) return feishuN;
+
+    // ② 回退：工作台 cross_sales（飞书快照网络异常时的兜底）
+    if (!window.supabase || typeof supabase.from !== 'function') return null;
     const { data, error } = await supabase.from('cross_sales')
       .select('id,second_order_no,second_amount,team')
       .eq('record_date', today)
