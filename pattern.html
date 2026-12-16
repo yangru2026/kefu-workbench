@@ -149,6 +149,7 @@
   </div>
   <div class="wrap">
     <div class="filters">
+      <div class="frow" id="filterBrand"></div>
       <div class="frow" id="filterType"></div>
       <div class="frow" id="filterSeries"></div>
     </div>
@@ -208,6 +209,7 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let items = [];
 let isAdmin = false;
 let editingId = null;      // 编辑中的记录 id
+let brandFilter = '全部';      // 顶部分类切换：品牌（弥生 / 极氧）——茹姐 2026-12-16：两品牌不要混在一起
 let typeFilter = '全部';       // 顶部分类切换：抛型
 let seriesFilter = '全部';     // 顶部分类切换：系列
 
@@ -232,6 +234,20 @@ function seriesOf(x){
 }
 const seriesRank = s => { const i = SERIES_ORDER.indexOf(s); return i < 0 ? 999 : i; };
 const typeRank = t => { const i = TYPE_ORDER.indexOf(t); return i < 0 ? 99 : i; };
+/* ===== 品牌维度（茹姐 2026-12-16：弥生 / 极氧 分开，不要混在一起） ===== */
+const BRAND_ORDER = ['弥生','极氧'];
+const brandOf = x => String(x.brand || '').trim() || '弥生';
+// 极氧系列（森氧/晨露/youhoo/空）不在弥生的 SERIES_ORDER 里，单独给一套顺序
+const JY_SERIES_ORDER = ['森氧','晨露','youhoo','其他'];
+// 某一品牌下实际存在的系列（用于「系列」chip 联动品牌，避免出现空系列按钮）
+function seriesListFor(brand){
+  const order = brand === '极氧' ? JY_SERIES_ORDER : SERIES_ORDER;
+  const present = new Set(items.filter(x => brand === '全部' || brandOf(x) === brand).map(x => seriesOf(x)));
+  const ordered = order.filter(s => present.has(s));
+  // 兜底：数据里出现但不在预设顺序里的系列也列出（如极氧空系列→其他）
+  const rest = Array.from(present).filter(s => ordered.indexOf(s) < 0).sort((a,b)=>a.localeCompare(b,'zh'));
+  return ordered.concat(rest);
+}
 /* 状态：上新 → 在售 → 下架（茹姐 2026-11-06 定排序） */
 const isNew = x => !!x.is_new;
 const isOff = x => !!x.is_discontinued;
@@ -272,6 +288,7 @@ function filtered(){
   const q = $('q').value.trim().toLowerCase();
   const st = $('statusFilter').value;
   return items.filter(x => {
+    if (brandFilter !== '全部' && brandOf(x) !== brandFilter) return false;
     if (typeFilter !== '全部' && String(x.type || '其他') !== typeFilter) return false;
     if (seriesFilter !== '全部' && seriesOf(x) !== seriesFilter) return false;
     if (st && statusOf(x) !== st) return false;
@@ -282,22 +299,34 @@ function filtered(){
 
 /* ==================== 渲染 ==================== */
 function renderFilters(){
-  // 计数按「其它维度全量」算，切换时数字稳定
+  // 每个维度的计数按「其它维度全量、仅受品牌约束」算，切换时数字稳定
+  const brandItems = brandFilter === '全部' ? items : items.filter(x => brandOf(x) === brandFilter);
+  // 品牌行
+  const brands = ['全部'].concat(BRAND_ORDER.filter(b => items.some(x => brandOf(x) === b)));
+  $('filterBrand').innerHTML = '<span class="flabel">品牌</span>' + brands.map(b => {
+    const n = b === '全部' ? items.length : items.filter(x => brandOf(x) === b).length;
+    return '<button class="chip' + (brandFilter === b ? ' active' : '') + '" data-k="b" data-v="' + esc(b) + '">' +
+           esc(b) + ' <span class="cnt">' + n + '</span></button>';
+  }).join('');
+  // 抛型行（数量随品牌收窄）
   const types = ['全部'].concat(TYPE_ORDER);
-  const series = ['全部'].concat(SERIES_ORDER);
   $('filterType').innerHTML = '<span class="flabel">抛型</span>' + types.map(t => {
-    const n = t === '全部' ? items.length : items.filter(x => String(x.type || '其他') === t).length;
+    const n = t === '全部' ? brandItems.length : brandItems.filter(x => String(x.type || '其他') === t).length;
     return '<button class="chip' + (typeFilter === t ? ' active' : '') + '" data-k="t" data-v="' + esc(t) + '">' +
            esc(t) + ' <span class="cnt">' + n + '</span></button>';
   }).join('');
+  // 系列行（随品牌联动：弥生显示弥生系列，极氧显示极氧系列）
+  const series = ['全部'].concat(seriesListFor(brandFilter));
   $('filterSeries').innerHTML = '<span class="flabel">系列</span>' + series.map(s => {
-    const n = s === '全部' ? items.length : items.filter(x => seriesOf(x) === s).length;
+    const n = s === '全部' ? brandItems.length : brandItems.filter(x => seriesOf(x) === s).length;
     return '<button class="chip' + (seriesFilter === s ? ' active' : '') + '" data-k="s" data-v="' + esc(s) + '">' +
            esc(s) + ' <span class="cnt">' + n + '</span></button>';
   }).join('');
   document.querySelectorAll('.filters .chip').forEach(b => b.addEventListener('click', () => {
-    if (b.dataset.k === 't') typeFilter = b.dataset.v;
-    else seriesFilter = b.dataset.v;
+    const k = b.dataset.k, v = b.dataset.v;
+    if (k === 'b') { brandFilter = v; seriesFilter = '全部'; }  // 切品牌重置系列，避免空结果
+    else if (k === 't') typeFilter = v;
+    else seriesFilter = v;
     renderFilters(); renderGrid();
   }));
 }
@@ -350,7 +379,9 @@ function cardHtml(x){
 function renderGrid(){
   // 顶部 chip 切换看（不再整页大分区）：全局排序 上新 → 在售 → 下架，其次抛型/系列顺序
   const cmp = (a,b) => String(a).localeCompare(String(b), 'zh');
+  const brandRank = b => { const i = BRAND_ORDER.indexOf(b); return i < 0 ? 99 : i; };
   const list = filtered().slice().sort((a,b) =>
+    brandRank(brandOf(a)) - brandRank(brandOf(b)) ||
     statusRank(a) - statusRank(b) ||
     typeRank(String(a.type || '其他')) - typeRank(String(b.type || '其他')) || cmp(a.type||'', b.type||'') ||
     seriesRank(seriesOf(a)) - seriesRank(seriesOf(b)) || cmp(seriesOf(a), seriesOf(b)) ||
