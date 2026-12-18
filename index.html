@@ -17428,7 +17428,7 @@ function queryLogistics() {
     }
   }
 
-  let note = '<span style="color:#b91c1c;font-weight:600;">⚠️ 以上送达时间为系统预估，具体时效看快递实际运送情况，请以物流信息为准，请勿作为对客承诺日期，以免产生客诉。</span>';
+  let note = '';
   if (logSelectedExpress.includes('顺丰')) {
     note = '顺丰时效为内部参考时效，实际可能受天气、航班等因素影响。';
     if (feeNote) note += ' ' + feeNote;
@@ -17449,7 +17449,7 @@ function queryLogistics() {
   document.getElementById('log-res-date').textContent = rule.min === rule.max ? fmt(minDate)+'左右' : `${fmt(minDate)}左右 - ${fmt(maxDate)}左右`;
   document.getElementById('log-res-fee').textContent = feeText;
   document.getElementById('log-res-fee').className = 'value fee' + (feeText === '包邮' || feeText === '无需补费' || feeText === '无需空运' ? ' free' : '');
-  document.getElementById('log-res-note').innerHTML = note;
+  document.getElementById('log-res-note').innerHTML = '<div style="margin-bottom:8px;padding:8px 10px;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;color:#b91c1c;font-weight:600;line-height:1.6;">⚠️ 以上送达时间为系统预估，具体时效看快递实际运送情况，请以物流信息为准，请勿作为对客承诺日期，以免产生客诉。</div>' + note;
   document.getElementById('log-result').classList.add('show');
 }
 
