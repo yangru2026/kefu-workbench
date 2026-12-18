@@ -17228,10 +17228,11 @@ function queryLF() {
     <div style="font-size:13px;font-weight:700;margin-bottom:8px;">${from} → ${to} · ${_lfExpress}</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;">
       <div style="background:#fff;padding:8px;border-radius:6px;"><span style="color:#888;">预计时效</span><div style="font-weight:700;color:#2563eb;">${daysText}</div></div>
-      <div style="background:#fff;padding:8px;border-radius:6px;"><span style="color:#888;">预计送达</span><div style="font-weight:700;">${rule.min === rule.max ? fmt(minDate) : fmt(minDate)+' - '+fmt(maxDate)}</div></div>
+      <div style="background:#fff;padding:8px;border-radius:6px;"><span style="color:#888;">预计送达</span><div style="font-weight:700;">${rule.min === rule.max ? fmt(minDate)+'左右' : fmt(minDate)+'左右 - '+fmt(maxDate)+'左右'}</div></div>
       <div style="background:#fff;padding:8px;border-radius:6px;"><span style="color:#888;">补运费</span><div style="font-weight:700;color:${feeText==='包邮'?'#16a34a':'#d97706'}">${feeText}</div></div>
       <div style="background:#fff;padding:8px;border-radius:6px;"><span style="color:#888;">距离</span><div style="font-weight:700;">${from === '浙江' ? '同省/邻省' : '跨省'}</div></div>
     </div>
+    <div style="margin-top:10px;padding:8px 10px;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;color:#b91c1c;font-size:12px;line-height:1.6;">⚠️ 以上送达时间为系统预估，具体时效看快递实际运送情况，请以物流信息为准，请勿作为对客承诺日期，以免产生客诉。</div>
   `;
 }
 
@@ -17427,7 +17428,7 @@ function queryLogistics() {
     }
   }
 
-  let note = '';
+  let note = '<span style="color:#b91c1c;font-weight:600;">⚠️ 以上送达时间为系统预估，具体时效看快递实际运送情况，请以物流信息为准，请勿作为对客承诺日期，以免产生客诉。</span>';
   if (logSelectedExpress.includes('顺丰')) {
     note = '顺丰时效为内部参考时效，实际可能受天气、航班等因素影响。';
     if (feeNote) note += ' ' + feeNote;
@@ -17445,7 +17446,7 @@ function queryLogistics() {
   document.getElementById('log-res-express').innerHTML = `${logSelectedExpress}<span class="log-express-tag ${expressClass}">${logSelectedExpress.includes('顺丰') ? '顺丰' : '包邮'}</span>`;
   document.getElementById('log-res-distance').textContent = distText;
   document.getElementById('log-res-days').textContent = daysText;
-  document.getElementById('log-res-date').textContent = rule.min === rule.max ? fmt(minDate) : `${fmt(minDate)} - ${fmt(maxDate)}`;
+  document.getElementById('log-res-date').textContent = rule.min === rule.max ? fmt(minDate)+'左右' : `${fmt(minDate)}左右 - ${fmt(maxDate)}左右`;
   document.getElementById('log-res-fee').textContent = feeText;
   document.getElementById('log-res-fee').className = 'value fee' + (feeText === '包邮' || feeText === '无需补费' || feeText === '无需空运' ? ' free' : '');
   document.getElementById('log-res-note').innerHTML = note;
