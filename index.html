@@ -18723,10 +18723,10 @@ function renderCrossRemind(shift, n, leftMin, times){
     + '</div>'
     + '<div style="font-size:12.5px;color:var(--text-secondary);line-height:1.7;margin-bottom:14px;">'
     +   (leftMin > 0 ? '距离下班还有 <b style="color:var(--text);">' + leftTxt + '</b>，' : '')
-    +   '现在登记还来得及，填了第二单订单号/第二单金额才算一个。'
+    +   '现在到<b>飞书在线表「连带成交登记」</b>登记还来得及，填了第二单订单号/第二单金额才算一个。'
     +   (times > 1 ? '<span style="color:#94a3b8;">（今日第 ' + times + ' 次提醒）</span>' : '') + '</div>'
     + '<div style="display:flex;gap:10px;justify-content:center;">'
-    +   '<button class="btn-sm primary" style="padding:9px 20px;" onclick="crossRemindGo()">🛒 去登记</button>'
+    +   '<button class="btn-sm primary" style="padding:9px 20px;" onclick="crossRemindGo()">🛒 去飞书表登记</button>'
     +   '<button class="btn-sm" style="padding:9px 20px;" onclick="crossRemindSnooze()">⏰ 30分钟后再提醒</button>'
     + '</div></div>';
   overlay.style.display = 'flex';
@@ -18735,7 +18735,11 @@ function renderCrossRemind(shift, n, leftMin, times){
 function crossRemindGo(){
   popupRelease('crossTarget');
   crossRemindClose();
-  try { switchPage('cross-sales'); } catch(e) {}
+  // ★2026-12-18：连带登记入口已迁飞书在线表，旧 cross-sales 页废弃
+  try {
+    if (typeof openCrossRegister === 'function') openCrossRegister();
+    else window.open('https://yow5cuygtx.feishu.cn/wiki/FE5lwx4uJi7MqLkv9N4c6Oh3nHb?sheet=4c9477','_blank','noopener');
+  } catch(e) {}
 }
 function crossRemindSnooze(){
   const now = new Date();
@@ -18863,7 +18867,7 @@ async function qcGateRpc(ids){
 <!-- 今日日报 · 未完成名单弹窗（仿售后工作台待办弹窗，2026-11-03） -->
 <div id="daily-todo-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:99996;align-items:center;justify-content:center;"></div>
 
-<script src="app.js?v=20261213k"></script>
+<script src="app.js?v=20261218a"></script>
 
 <!-- Pattern Editor Modal -->
 <div class="modal-overlay" id="mod-pattern"undefined>
