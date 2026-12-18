@@ -582,6 +582,14 @@ async function dailyGateReason() {
   } catch (e) { console.warn('[dailyGate]', e); return null; }
 }
 
+/* ★2026-12-18（茹姐口径）：连带成交登记入口已迁到飞书在线表，工作台旧登记页废弃。
+   门禁/提醒里的「去登记」一律打开飞书表，绝不能再 switchPage('cross-sales') 跳到废弃页。 */
+const CROSS_REGISTER_URL = 'https://yow5cuygtx.feishu.cn/wiki/FE5lwx4uJi7MqLkv9N4c6Oh3nHb?sheet=4c9477';
+function openCrossRegister() {
+  try { window.open(CROSS_REGISTER_URL, '_blank', 'noopener'); }
+  catch (e) { location.href = CROSS_REGISTER_URL; }
+}
+
 /* 门禁提示：质检/客户之声走老提示；二组连带成交不足改弹确认框，
    让人当场二选一「去登记」或「确实完不成，先交日报（报告上标未达标）」。 */
 async function dailyGateShow(reason) {
@@ -606,17 +614,17 @@ function crossGateAsk(reason) {
       +   '<div style="font-size:22px;font-weight:800;color:#b91c1c;line-height:1.2;">已登记 ' + n + ' / ' + target + '</div>'
       +   '<div style="font-size:13px;color:#7f1d1d;margin-top:6px;">还差 <b>' + left + '</b> 个才能提交日报</div>'
       + '</div>'
-      + '<div style="font-size:12.5px;color:#6b7280;line-height:1.7;margin-bottom:16px;">连带成交要在「🛒 连带成交登记」页登记，填了第二单订单号/第二单金额才算一个。'
+      + '<div style="font-size:12.5px;color:#6b7280;line-height:1.7;margin-bottom:16px;">连带成交要在<b>飞书在线表「连带成交登记」</b>里登记（点下面第一个按钮直接打开），填了第二单订单号/第二单金额才算一个。'
       +   '<br>如果今天确实凑不满，可以点下面第二个按钮先交日报，报告上会自动标「连带成交未达标」。' + '</div>'
       + '<div style="display:flex;flex-direction:column;gap:9px;">'
-      +   '<button id="cg-go" class="btn btn-primary" style="padding:10px 18px;">🛒 去登记连带成交</button>'
+      +   '<button id="cg-go" class="btn btn-primary" style="padding:10px 18px;">🛒 去飞书表登记连带成交</button>'
       +   '<button id="cg-skip" class="btn-sm" style="padding:9px 18px;background:#fff;color:#b45309;border:1px solid #fcd34d;">今天确实完不成，先交日报（标注未达标）</button>'
       + '</div></div>';
     document.body.appendChild(mask);
     const done = ok => { try { mask.remove(); } catch (e) {} resolve(ok); };
     mask.querySelector('#cg-go').onclick = () => {
       done(false);
-      try { if (typeof switchPage === 'function') switchPage('cross-sales'); } catch (e) {}
+      try { openCrossRegister(); } catch (e) {}
     };
     mask.querySelector('#cg-skip').onclick = () => {
       if (!confirm('确认今天连带成交只登记了 ' + n + ' 个就交日报？\\n\\n提交后日报模板上会显示「连带成交未达标（' + n + '/' + target + '）」，主管能看到。')) return;
