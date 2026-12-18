@@ -886,6 +886,9 @@ function renderDailyResult(content) {
         ${content.crossShort ? `<div style="margin-top:14px;padding:10px 12px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;text-align:center;">
           <span style="font-size:14px;font-weight:800;color:#b91c1c;">⚠️ 连带成交未达标（${content.crossCount || 0}/${content.crossTarget || CROSS_DAILY_TARGET}）</span>
         </div>` : ''}
+        ${content.crossOk ? `<div style="margin-top:14px;padding:10px 12px;border-radius:8px;background:#f0fdf4;border:1px solid #bbf7d0;text-align:center;">
+          <span style="font-size:14px;font-weight:800;color:#15803d;">✅ 连带成交已达标（登记 ${content.crossCount || 0} 个 / 目标 ${content.crossTarget || CROSS_DAILY_TARGET}）</span>
+        </div>` : ''}
         ${content.analysis ? `<div style="margin-top:14px;font-size:12px;color:#5a5a5a;background:#fcf7ef;padding:10px 12px;border-radius:8px;border-left:3px solid #c9a66b;"><strong style="color:#8a6d3b;">未成交分析：</strong>${escapeHtml(content.analysis)}</div>` : ''}
         ${content.followUp ? `<div style="margin-top:8px;font-size:12px;color:#5a5a5a;background:#f1f7f1;padding:10px 12px;border-radius:8px;border-left:3px solid #7ab87a;"><strong style="color:#4a7c4e;">催付：</strong>${escapeHtml(content.followUp)}</div>` : ''}
         ${content.feedback ? `<div style="margin-top:8px;font-size:12px;color:#5a5a5a;background:#eef2f7;padding:10px 12px;border-radius:8px;border-left:3px solid #7a9dc9;"><strong style="color:#3a5a8a;">反馈：</strong>${escapeHtml(content.feedback)}</div>` : ''}
@@ -930,6 +933,7 @@ async function submitDaily() {
         content.crossCount = cn;
         content.crossTarget = CROSS_DAILY_TARGET;
         if (cn < CROSS_DAILY_TARGET) content.crossShort = true;
+        else content.crossOk = true;
       }
     }
   } catch (e) { console.warn('[crossTarget] 日报标记失败', e); }
@@ -1911,6 +1915,7 @@ function renderDailyReportCanvas(content) {
   let notesH = 0;
   const notes = [];
   if (content && content.crossShort) notes.push({ title: '连带成交未达标：', text: '今日只登记了 ' + (content.crossCount || 0) + '/' + (content.crossTarget || CROSS_DAILY_TARGET) + ' 个', bg: '#fef2f2', border: '#ef4444', titleColor: '#b91c1c' });
+  if (content && content.crossOk) notes.push({ title: '连带成交已达标：', text: '今日登记 ' + (content.crossCount || 0) + '/' + (content.crossTarget || CROSS_DAILY_TARGET) + ' 个', bg: '#f0fdf4', border: '#22c55e', titleColor: '#15803d' });
   if (content && content.analysis) notes.push({ title: '未成交分析：', text: content.analysis, bg: '#fffbeb', border: '#f59e0b', titleColor: '#b45309' });
   if (content && content.followUp) notes.push({ title: '催付：', text: content.followUp, bg: '#f0fdf4', border: '#22c55e', titleColor: '#15803d' });
   if (content && content.feedback) notes.push({ title: '反馈：', text: content.feedback, bg: '#eff6ff', border: '#3b82f6', titleColor: '#1d4ed8' });
