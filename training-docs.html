@@ -9,80 +9,103 @@
          --text:#1e293b; --muted:#64748b; --border:#e2e8f0; --bg:#f7f9f8; }
   *{margin:0;padding:0;box-sizing:border-box;}
   body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
-       background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;}
-  .topbar{display:flex;align-items:center;gap:12px;padding:14px 20px;background:#fff;
-          border-bottom:1px solid var(--border);flex-wrap:wrap;position:sticky;top:0;z-index:10;}
-  .topbar h1{font-size:18px;font-weight:800;letter-spacing:.5px;}
-  .badge{font-size:12px;font-weight:600;padding:4px 12px;border-radius:20px;background:var(--primary-light);color:var(--primary-dark);}
-  .wrap{width:100%;max-width:1400px;margin:0 auto;padding:22px 28px 56px;}
-  .intro{color:var(--muted);font-size:13.5px;line-height:1.7;margin:0 2px 16px;}
-  .sec{margin-bottom:26px;}
-  .sec-head{display:flex;align-items:center;gap:8px;margin:0 2px 12px;}
-  .sec-head .bar{width:4px;height:16px;border-radius:2px;background:var(--primary);}
-  .sec-head h2{font-size:15px;font-weight:800;color:#0f172a;}
+       background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+  .topbar{display:flex;align-items:center;gap:12px;padding:12px 20px;background:#fff;
+          border-bottom:1px solid var(--border);flex-wrap:wrap;position:sticky;top:0;z-index:30;}
+  .topbar h1{font-size:17px;font-weight:800;letter-spacing:.5px;}
+  .badge{font-size:12px;font-weight:600;padding:3px 11px;border-radius:20px;background:var(--primary-light);color:var(--primary-dark);}
+
+  /* 左右布局：左=侧边目录，右=内容（各自滚动，页面不整体滚动） */
+  .layout{display:flex;align-items:stretch;flex:1;min-height:0;overflow:hidden;max-width:1440px;margin:0 auto;width:100%;}
+  .sidenav{width:236px;flex-shrink:0;overflow-y:auto;
+           padding:16px 10px 30px 16px;border-right:1px solid var(--border);}
+  .sidenav::-webkit-scrollbar{width:6px;}
+  .sidenav::-webkit-scrollbar-thumb{background:#d5dde5;border-radius:3px;}
+  .sn-head{font-size:11px;font-weight:800;color:#94a3b8;letter-spacing:1px;padding:0 8px 8px;}
+  .sn-sec{margin-bottom:6px;}
+  .sn-docwrap{display:flex;align-items:center;gap:2px;}
+  .sn-doc{flex:1;display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;text-decoration:none;
+          color:#0f172a;font-size:13px;font-weight:800;line-height:1.4;transition:background .14s;}
+  .sn-doc:hover{background:#fff;}
+  .sn-doc .sn-ic{font-size:14px;flex-shrink:0;}
+  .sn-doc.on{background:var(--primary-light);color:var(--primary-dark);}
+  .sn-toggle{width:22px;height:22px;flex-shrink:0;border:0;background:transparent;color:#94a3b8;cursor:pointer;
+             font-size:10px;line-height:1;border-radius:6px;transition:transform .15s, background .14s;}
+  .sn-toggle:hover{background:#eef2f6;color:var(--primary-dark);}
+  .sn-sec.collapsed .sn-toggle{transform:rotate(-90deg);}
+  .sn-sec.collapsed .sn-list{display:none;}
+  .sn-list{display:flex;flex-direction:column;gap:1px;padding:2px 0 6px 0;}
+  .sn-ch{display:block;padding:4px 8px 4px 12px;border-radius:7px;text-decoration:none;color:#334155;
+         font-size:12.5px;font-weight:600;line-height:1.45;transition:background .14s,color .14s;}
+  .sn-ch:hover{background:#fff;color:var(--primary-dark);}
+  .sn-sub{display:block;padding:3px 8px 3px 24px;border-radius:7px;text-decoration:none;color:#64748b;
+          font-size:12px;line-height:1.45;transition:background .14s,color .14s;}
+  .sn-sub:hover{background:#fff;color:var(--primary-dark);}
+  .sn-sub2{display:block;padding:2px 8px 2px 34px;border-radius:7px;text-decoration:none;color:#94a3b8;
+           font-size:11.5px;line-height:1.4;transition:background .14s,color .14s;}
+  .sn-sub2:hover{background:#fff;color:var(--primary-dark);}
+  .sn-empty{font-size:12px;color:#94a3b8;padding:0 8px;line-height:1.7;}
+
+  .wrap{flex:1;min-width:0;overflow-y:auto;padding:16px 24px 44px;}
+  .intro{color:var(--muted);font-size:13px;line-height:1.6;margin:0 2px 12px;}
+  .sec{margin-bottom:18px;}
+  .sec-head{display:flex;align-items:center;gap:8px;margin:0 2px 10px;}
+  .sec-head .bar{width:4px;height:14px;border-radius:2px;background:var(--primary);}
+  .sec-head h2{font-size:14px;font-weight:800;color:#0f172a;}
   .sec-head .cnt{font-size:12px;color:var(--muted);font-weight:600;}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;}
-  .sheet-card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:16px 16px 14px;
-        box-shadow:0 4px 18px rgba(31,41,55,.06);display:flex;flex-direction:column;gap:8px;text-decoration:none;color:inherit;
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;}
+
+  /* 紧凑文档卡 */
+  .dcard{display:flex;align-items:flex-start;gap:11px;background:#fff;border:1px solid var(--border);border-radius:13px;
+         padding:13px 14px;text-decoration:none;color:inherit;box-shadow:0 3px 14px rgba(31,41,55,.05);
+         transition:transform .14s, box-shadow .14s, border-color .14s;}
+  .dcard:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(16,185,129,.14);border-color:rgba(16,185,129,.45);}
+  .dc-ico{width:36px;height:36px;border-radius:10px;background:var(--primary-light);display:flex;align-items:center;
+          justify-content:center;font-size:19px;flex-shrink:0;}
+  .dc-body{flex:1;min-width:0;}
+  .dc-title{font-size:14.5px;font-weight:800;line-height:1.4;display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+  .dc-tag{font-size:10.5px;font-weight:700;color:var(--primary-dark);background:var(--primary-light);
+          border-radius:20px;padding:1px 8px;}
+  .dc-desc{color:var(--muted);font-size:12.5px;line-height:1.55;margin-top:4px;
+           display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+  .dc-desc b{color:#334155;}
+  .dc-foot{margin-top:7px;display:flex;align-items:center;justify-content:space-between;gap:8px;
+           font-size:11.5px;color:#94a3b8;font-weight:600;}
+  .dc-go{font-size:12px;font-weight:800;color:var(--primary-dark);white-space:nowrap;transition:color .14s;}
+  .dcard:hover .dc-go{color:var(--primary);}
+  .dc-pending{font-size:11.5px;color:#94a3b8;background:#f1f5f9;border-radius:8px;padding:2px 8px;}
+
+  .sheet-card{background:#fff;border:1px solid var(--border);border-radius:13px;padding:13px 14px;
+        box-shadow:0 3px 14px rgba(31,41,55,.05);display:flex;flex-direction:column;gap:7px;text-decoration:none;color:inherit;
         transition:transform .14s, box-shadow .14s, border-color .14s;}
-  .sheet-card:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(16,185,129,.14);border-color:rgba(16,185,129,.45);}
+  .sheet-card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(16,185,129,.14);border-color:rgba(16,185,129,.45);}
   .sheet-card .head{display:flex;align-items:center;gap:10px;}
-  .sheet-card .ico{width:38px;height:38px;border-radius:10px;background:var(--primary-light);
-        display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;}
-  .sheet-card h3{font-size:15px;font-weight:800;}
-  .sheet-card .tag{display:inline-block;font-size:11px;font-weight:700;color:var(--primary-dark);
-        background:var(--primary-light);border-radius:20px;padding:2px 10px;margin-top:3px;}
-  .sheet-card p{color:var(--muted);font-size:12.5px;line-height:1.65;flex:1;}
+  .sheet-card .ico{width:36px;height:36px;border-radius:9px;background:var(--primary-light);
+        display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0;}
+  .sheet-card h3{font-size:14.5px;font-weight:800;}
+  .sheet-card .tag{display:inline-block;font-size:10.5px;font-weight:700;color:var(--primary-dark);
+        background:var(--primary-light);border-radius:20px;padding:1px 8px;margin-top:2px;}
+  .sheet-card p{color:var(--muted);font-size:12.5px;line-height:1.55;flex:1;}
   .sheet-card p b{color:#334155;}
-  .open{display:block;width:100%;padding:9px 16px;border:0;border-radius:10px;margin-top:auto;
-      background:var(--primary);color:#fff;font-size:13.5px;font-weight:800;cursor:pointer;font-family:inherit;
+  .open{display:block;width:100%;padding:8px 14px;border:0;border-radius:9px;margin-top:auto;
+      background:var(--primary);color:#fff;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;
       transition:all .16s;text-align:center;}
   .sheet-card:hover .open{background:var(--primary-dark);}
 
-  /* ── 带目录的文档面板 ── */
-  .doc-panel{background:#fff;border:1px solid var(--border);border-radius:16px;padding:20px 22px 18px;
-        box-shadow:0 6px 22px rgba(31,41,55,.07);margin-bottom:14px;}
-  .doc-top{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;}
-  .doc-top .ico{width:46px;height:46px;border-radius:12px;background:var(--primary-light);
-        display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;}
-  .doc-top .meta{flex:1;min-width:200px;}
-  .doc-top h3{font-size:17px;font-weight:800;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
-  .doc-top .tag{display:inline-block;font-size:11px;font-weight:700;color:var(--primary-dark);
-        background:var(--primary-light);border-radius:20px;padding:2px 10px;}
-  .doc-top .desc{color:var(--muted);font-size:13px;line-height:1.7;margin-top:6px;}
-  .doc-top .desc b{color:#334155;}
-  .doc-open{flex-shrink:0;display:inline-flex;align-items:center;gap:6px;padding:10px 18px;border-radius:10px;
-        background:var(--primary);color:#fff;font-size:13.5px;font-weight:800;text-decoration:none;
-        transition:background .16s;align-self:center;}
-  .doc-open:hover{background:var(--primary-dark);}
-  .toc-sep{height:1px;background:var(--border);margin:16px 0 14px;}
-  .toc-label{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:800;color:#0f172a;margin-bottom:12px;}
-  .toc-label .n{font-size:11.5px;color:var(--muted);font-weight:600;}
-  .toc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;align-items:start;}
-  .toc-ch{border:1px solid var(--border);border-radius:12px;padding:11px 13px;background:#fcfefd;
-        transition:border-color .14s, box-shadow .14s, background .14s;display:flex;flex-direction:column;gap:7px;}
-  .toc-ch:hover{border-color:rgba(16,185,129,.45);box-shadow:0 6px 18px rgba(16,185,129,.12);background:#fff;}
-  .toc-ch.wide{grid-column:1/-1;}
-  .toc-ch-title{display:flex;align-items:baseline;gap:8px;text-decoration:none;color:#0f172a;
-        font-size:13.5px;font-weight:800;line-height:1.5;}
-  .toc-ch-title:hover{color:var(--primary-dark);}
-  .toc-ch-title .arrow{font-size:11px;color:var(--primary);font-weight:700;flex-shrink:0;}
-  .toc-subs{display:flex;flex-direction:column;gap:2px;}
-  .toc-ch.wide .toc-subs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:2px 16px;}
-  .toc-sub{display:flex;align-items:flex-start;gap:6px;font-size:12.5px;font-weight:600;color:#475569;
-        text-decoration:none;line-height:1.5;padding:3px 6px;border-radius:6px;transition:all .14s;}
-  .toc-sub:hover{background:var(--primary-light);color:var(--primary-dark);}
-  .toc-sub .dot{color:#cbd5e1;flex-shrink:0;}
-  .toc-sub-wrap{display:flex;flex-direction:column;gap:2px;}
-  .toc-sub2{display:flex;flex-wrap:wrap;gap:5px;margin:1px 0 4px 16px;}
-  .toc-sub2 a{font-size:11.5px;font-weight:600;color:#64748b;background:#f1f5f9;border-radius:6px;
-        padding:2px 8px;text-decoration:none;line-height:1.5;transition:all .14s;}
-  .toc-sub2 a:hover{background:var(--primary-light);color:var(--primary-dark);}
+  .empty{background:#fff;border:1px dashed #cbd5e1;border-radius:13px;padding:40px 20px;text-align:center;color:var(--muted);font-size:13.5px;line-height:1.9;}
+  .empty .big{font-size:32px;display:block;margin-bottom:8px;}
+  .foot{text-align:center;font-size:12px;color:#94a3b8;padding:16px 0 0;}
 
-  .empty{background:#fff;border:1px dashed #cbd5e1;border-radius:14px;padding:44px 20px;text-align:center;color:var(--muted);font-size:13.5px;line-height:1.9;}
-  .empty .big{font-size:34px;display:block;margin-bottom:8px;}
-  .foot{text-align:center;font-size:12px;color:#94a3b8;padding:20px 0 0;}
-  @media (max-width:640px){ .grid{grid-template-columns:1fr;} .toc-grid{grid-template-columns:1fr;} .wrap{padding:18px 14px 40px;} .sheet-card{padding:16px 14px;} .doc-panel{padding:16px 14px;} }
+  @media (max-width:900px){
+    body{height:auto;overflow:auto;display:block;}
+    .layout{flex-direction:column;overflow:visible;height:auto;}
+    .sidenav{width:100%;border-right:0;border-bottom:1px solid var(--border);
+             padding:12px 14px 10px;display:flex;flex-wrap:wrap;gap:4px 14px;overflow:visible;}
+    .sidenav .sn-head{width:100%;padding-bottom:2px;}
+    .sn-sec{flex:1 1 210px;}
+    .wrap{overflow:visible;padding:14px 14px 36px;}
+    .grid{grid-template-columns:1fr;}
+  }
 </style>
 </head>
 <body>
@@ -91,10 +114,13 @@
     <span class="badge">在线文档 / 文件</span>
   </div>
 
-  <div class="wrap">
-    <p class="intro">培训要用的在线文档和文件都从这里进：点卡片直接打开原文档，内容以原文档为准。</p>
-    <div id="docs"></div>
-    <div class="foot">尤赫售前客服工作台 · 培训资料</div>
+  <div class="layout">
+    <aside class="sidenav" id="sidenav"></aside>
+    <main class="wrap">
+      <p class="intro">培训要用的在线文档和文件都从这里进：左侧是目录，点章节直接打开原文档对应位置；内容以原文档为准。</p>
+      <div id="docs"></div>
+      <div class="foot">尤赫售前客服工作台 · 培训资料</div>
+    </main>
   </div>
 
 <script>
@@ -102,15 +128,15 @@
   //    { group:'分类名', icon:'📘', title:'标题', tag:'在线文档|文件', desc:'说明(可含<b>)', url:'完整链接' }
   //    group 相同的自动归为一节；url 留空会显示「链接待配置」。
   //    可选 toc:[ { t:'章节名', id:'飞书 block_id', sub:[ { t:'小节名', id:'block_id', sub:[ { t:'更深一级', id:'block_id' } ] } ] } ]
-  //    写了 toc 的资料会自动展开成「文档面板 + 章节目录」，点目录项打开原文档对应位置。
-  //    往这个数组里加一条即可，页面自动出卡片，不用改其它代码。
+  //    写了 toc：右侧出一张紧凑卡片 + 左侧目录树里挂这套章节目录（点章节打开原文档对应位置）。
+  //    往这个数组里加一条即可，页面自动出卡片和目录，不用改其它代码。
   const TRAINING_DOCS = [
     {
       group: '新人培训',
       icon: '📘',
       title: '第一课 · 美瞳通用知识',
       tag: '在线文档',
-      desc: '新人第一课，入职先看这份。<b>8 章</b>：美瞳是什么 → 镜片四个维度 → 工艺 → 上手三件事 → 护理禁忌 → 验光单 → 术语对照。',
+      desc: '新人第一课，入职先看这份：美瞳是什么 → 镜片四个维度 → 工艺 → 上手三件事 → 护理禁忌 → 验光单 → 术语对照。',
       url: 'https://feishu.doubao.com/docx/U2h2dRZyAo0I7Fxt04NcQKH6nSE',
       toc: [
         { t:'一、美瞳是什么', id:'doxcnYp8Fac4nfOGAfgRaBzOGxc' },
@@ -141,7 +167,7 @@
       icon: '📐',
       title: '第二课 · 参数篇',
       tag: '在线文档',
-      desc: '美瞳参数看这一份。<b>7 章</b>：参数速查表 → 直径 / 着色直径 / 基弧 / 含水量 / 透氧量 / 中心厚度 / 度数 → 参数关系图 → 客服常见问答 → 客户问参数的处理顺序。',
+      desc: '美瞳参数看这一份：参数速查表 → 直径 / 着色直径 / 基弧 / 含水量 / 透氧量 / 中心厚度 / 度数 → 参数关系图 → 常见问答与应对顺序。',
       url: 'https://feishu.doubao.com/wiki/DNicwgSWCi0h8nkL5LpcjUrhnFe',
       toc: [
         { t:'一、美瞳 vs 隐形眼镜：快速区分', id:'doxcnSyOKnZ0LkxTvGmSwrebmac' },
@@ -174,7 +200,7 @@
       icon: '💠',
       title: '第三课 · 弥生的产品信息和知识',
       tag: '在线文档',
-      desc: '弥生产品知识看这一份。<b>11 章</b>：材质 / 工艺 / 厚度 / 着色 / 光学区 / 成分 / 度数 / 抛型价格 / 多盒机制 / 女高系列 / 拼多多专属。',
+      desc: '弥生产品知识：材质 / 工艺 / 厚度 / 着色 / 光学区 / 成分 / 度数 / 抛型价格 / 多盒机制 / 女高系列 / 拼多多专属。',
       url: 'https://feishu.doubao.com/docx/H66pdKoZioNtqjxShfBcPhbonqd',
       toc: [
         { t:'材质', id:'doxcnYIMdnHAGZGMoygJy3oeqo7' },
@@ -198,82 +224,62 @@
   function esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
-
-  // 带目录的资料 → 文档面板（头部 + 章节目录；支持 3 级）
-  function renderDocPanel(d) {
-    const base = String(d.url || '').trim();
-    const hasUrl = !!base;
-    const toc = Array.isArray(d.toc) ? d.toc : [];
-    let secCount = 0;
-    toc.forEach(function (c) {
-      secCount += 1;
-      (c.sub || []).forEach(function (s) { secCount += 1 + ((s.sub && s.sub.length) || 0); });
+  function countToc(toc) {
+    let ch = 0, sec = 0;
+    (toc || []).forEach(function (c) {
+      ch += 1;
+      (c.sub || []).forEach(function (s) { sec += 1 + ((s.sub && s.sub.length) || 0); });
     });
-    const href = function (id) { return hasUrl ? (base + (id ? '#' + id : '')) : ''; };
-    const link = function (cls, text, id) {
-      if (!hasUrl) return '<div class="' + cls + '">' + text + '</div>';
-      return '<a class="' + cls + '" href="' + esc(href(id)) + '" target="_blank" rel="noopener">' + text + '</a>';
-    };
-    const chapters = toc.map(function (c) {
-      const arrow = hasUrl ? '<span class="arrow">↗</span>' : '';
-      const titleHtml = link('toc-ch-title', '<span>' + esc(c.t) + '</span>' + arrow, c.id);
-      const subs = (c.sub && c.sub.length) ? '<div class="toc-subs">' + c.sub.map(function (s) {
-        const row = link('toc-sub', '<span class="dot">·</span><span>' + esc(s.t) + '</span>', s.id);
-        const grand = (s.sub && s.sub.length)
-          ? '<div class="toc-sub2">' + s.sub.map(function (g) {
-              return hasUrl
-                ? '<a href="' + esc(href(g.id)) + '" target="_blank" rel="noopener">' + esc(g.t) + '</a>'
-                : '<span>' + esc(g.t) + '</span>';
-            }).join('') + '</div>'
-          : '';
-        return (grand ? '<div class="toc-sub-wrap">' + row + grand + '</div>' : row);
+    return { ch: ch, sec: sec };
+  }
+
+  // 左侧目录树
+  function renderNav(docs) {
+    const nav = document.getElementById('sidenav');
+    if (!docs.length) { nav.innerHTML = '<div class="sn-head">目录</div><div class="sn-empty">暂无资料</div>'; return; }
+    nav.innerHTML = '<div class="sn-head">目录</div>' + docs.map(function (d, idx) {
+      const base = String(d.url || '').trim();
+      const toc = Array.isArray(d.toc) ? d.toc : [];
+      const hasUrl = !!base;
+      const href = function (id) { return hasUrl ? (base + (id ? '#' + id : '')) : ''; };
+      const docTitle = (d.title || '未命名资料');
+      const docEl = hasUrl
+        ? '<a class="sn-doc" data-doc-idx="' + idx + '" href="' + esc(base) + '" target="_blank" rel="noopener">' +
+            '<span class="sn-ic">' + (d.icon || '📄') + '</span><span>' + esc(docTitle) + '</span></a>'
+        : '<div class="sn-doc" data-doc-idx="' + idx + '"><span class="sn-ic">' + (d.icon || '📄') + '</span><span>' + esc(docTitle) + '</span></div>';
+      const toggle = toc.length
+        ? '<button class="sn-toggle" type="button" title="折叠 / 展开本条目录" aria-label="折叠或展开">▾</button>'
+        : '';
+      const list = toc.length ? '<div class="sn-list">' + toc.map(function (c) {
+        const ch = hasUrl
+          ? '<a class="sn-ch" href="' + esc(href(c.id)) + '" target="_blank" rel="noopener">' + esc(c.t) + '</a>'
+          : '<div class="sn-ch">' + esc(c.t) + '</div>';
+        const subs = (c.sub || []).map(function (s) {
+          const sn = hasUrl
+            ? '<a class="sn-sub" href="' + esc(href(s.id)) + '" target="_blank" rel="noopener">' + esc(s.t) + '</a>'
+            : '<div class="sn-sub">' + esc(s.t) + '</div>';
+          const deeper = (s.sub || []).map(function (g) {
+            return hasUrl
+              ? '<a class="sn-sub2" href="' + esc(href(g.id)) + '" target="_blank" rel="noopener">' + esc(g.t) + '</a>'
+              : '<div class="sn-sub2">' + esc(g.t) + '</div>';
+          }).join('');
+          return sn + deeper;
+        }).join('');
+        return ch + subs;
       }).join('') + '</div>' : '';
-      const wide = (c.sub && c.sub.length >= 5) ? ' wide' : '';
-      return '<div class="toc-ch' + wide + '">' + titleHtml + subs + '</div>';
+      return '<div class="sn-sec" data-sec-idx="' + idx + '">' +
+               '<div class="sn-docwrap">' + docEl + toggle + '</div>' + list +
+             '</div>';
     }).join('');
-    return '<div class="doc-panel" data-doc="' + esc(d.title || '') + '">' +
-        '<div class="doc-top">' +
-          '<div class="ico">' + (d.icon || '📘') + '</div>' +
-          '<div class="meta">' +
-            '<h3>' + esc(d.title || '未命名资料') + (d.tag ? '<span class="tag">' + esc(d.tag) + '</span>' : '') + '</h3>' +
-            (d.desc ? '<div class="desc">' + d.desc + '</div>' : '') +
-          '</div>' +
-          (hasUrl
-            ? '<a class="doc-open" href="' + esc(base) + '" target="_blank" rel="noopener">打开全文 →</a>'
-            : '<span class="doc-open" style="background:#cbd5e1;">链接待配置</span>') +
-        '</div>' +
-        (toc.length
-          ? '<div class="toc-sep"></div>' +
-            '<div class="toc-label">📑 文档目录<span class="n">' + toc.length + ' 章 · ' + secCount + ' 节</span></div>' +
-            '<div class="toc-grid">' + chapters + '</div>'
-          : '') +
-      '</div>';
   }
 
-  // 普通资料 → 外链卡片
-  function renderSheetCard(d) {
-    const hasUrl = !!(d.url && String(d.url).trim());
-    const head = '<div class="head"><div class="ico">' + (d.icon || '📄') + '</div>' +
-      '<div><h3>' + esc(d.title || '未命名资料') + '</h3>' +
-      (d.tag ? '<span class="tag">' + esc(d.tag) + '</span>' : '') + '</div></div>';
-    const desc = d.desc ? '<p>' + d.desc + '</p>' : '<p></p>';
-    const btn = hasUrl
-      ? '<span class="open">打开 →</span>'
-      : '<span class="open" style="background:#cbd5e1;cursor:not-allowed;">链接待配置</span>';
-    if (hasUrl) {
-      return '<a class="sheet-card" href="' + esc(d.url) + '" target="_blank" rel="noopener">' + head + desc + btn + '</a>';
-    }
-    return '<div class="sheet-card">' + head + desc + btn + '</div>';
-  }
-
-  (function render() {
+  // 右侧紧凑卡片
+  function renderMain(docs) {
     const box = document.getElementById('docs');
-    const docs = (TRAINING_DOCS || []).filter(Boolean);
     if (!docs.length) {
       box.innerHTML = '<div class="empty"><span class="big">📂</span>培训资料目录整理中，挂好后从这页直接点开。</div>';
       return;
     }
-    // 按 group 出现顺序分组（没写 group 的归「其他资料」）
     const order = [];
     const byGroup = {};
     docs.forEach(function (d) {
@@ -283,13 +289,65 @@
     });
     box.innerHTML = order.map(function (g) {
       const items = byGroup[g];
-      const panels = items.filter(function (d) { return Array.isArray(d.toc) && d.toc.length; });
-      const cards = items.filter(function (d) { return !(Array.isArray(d.toc) && d.toc.length); });
-      const panelHtml = panels.map(renderDocPanel).join('');
-      const cardHtml = cards.length ? '<div class="grid">' + cards.map(renderSheetCard).join('') + '</div>' : '';
+      const cards = items.map(function (d) {
+        const hasUrl = !!(d.url && String(d.url).trim());
+        const toc = Array.isArray(d.toc) ? d.toc : [];
+        const cnt = countToc(toc);
+        const meta = '<div class="dc-foot"><span>' + (toc.length ? (cnt.ch + ' 章 · ' + cnt.sec + ' 节 · 目录在左侧') : '') + '</span>' +
+          (hasUrl ? '<span class="dc-go">打开全文 →</span>' : '<span class="dc-pending">链接待配置</span>') + '</div>';
+        const inner = '<div class="dc-ico">' + (d.icon || '📄') + '</div>' +
+          '<div class="dc-body">' +
+            '<div class="dc-title">' + esc(d.title || '未命名资料') + (d.tag ? '<span class="dc-tag">' + esc(d.tag) + '</span>' : '') + '</div>' +
+            (d.desc ? '<div class="dc-desc">' + d.desc + '</div>' : '') +
+            meta +
+          '</div>';
+        if (hasUrl) {
+          return '<a class="dcard" href="' + esc(d.url) + '" target="_blank" rel="noopener">' + inner + '</a>';
+        }
+        return '<div class="dcard">' + inner + '</div>';
+      }).join('');
       return '<div class="sec"><div class="sec-head"><span class="bar"></span><h2>' + esc(g) +
-        '</h2><span class="cnt">' + items.length + ' 份</span></div>' + panelHtml + cardHtml + '</div>';
+        '</h2><span class="cnt">' + items.length + ' 份</span></div><div class="grid">' + cards + '</div></div>';
     }).join('');
+  }
+
+  (function init() {
+    const docs = (TRAINING_DOCS || []).filter(Boolean);
+    renderNav(docs);
+    renderMain(docs);
+
+    // 折叠/展开
+    const nav = document.getElementById('sidenav');
+    nav.addEventListener('click', function (e) {
+      const btn = e.target.closest ? e.target.closest('.sn-toggle') : null;
+      if (!btn) return;
+      const sec = btn.closest('.sn-sec');
+      if (sec) sec.classList.toggle('collapsed');
+    });
+
+    // 滚动时高亮当前课（右侧卡片进入视野）
+    const cards = [...document.querySelectorAll('.dcard')];
+    const docRows = [...nav.querySelectorAll('.sn-doc')];
+    if (cards.length && docRows.length) {
+      let raf = 0;
+      const onScroll = function () {
+        if (raf) return;
+        raf = requestAnimationFrame(function () {
+          raf = 0;
+          let active = 0;
+          const line = 120;
+          cards.forEach(function (c, i) {
+            const r = c.getBoundingClientRect();
+            if (r.top <= line) active = i;
+          });
+          docRows.forEach(function (r, i) { r.classList.toggle('on', i === active); });
+        });
+      };
+      window.addEventListener('scroll', onScroll, { passive: true });
+      const sc = document.querySelector('.wrap');
+      if (sc) sc.addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+    }
   })();
 </script>
 </body>
