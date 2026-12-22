@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>培训资料</title>
+<style>
+  :root{ --primary:#10b981; --primary-dark:#059669; --primary-light:rgba(16,185,129,.1);
+         --text:#1e293b; --muted:#64748b; --border:#e2e8f0; --bg:#f7f9f8; }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+       background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;}
+  .topbar{display:flex;align-items:center;gap:12px;padding:14px 20px;background:#fff;
+          border-bottom:1px solid var(--border);flex-wrap:wrap;position:sticky;top:0;z-index:10;}
+  .topbar h1{font-size:18px;font-weight:800;letter-spacing:.5px;}
+  .badge{font-size:12px;font-weight:600;padding:4px 12px;border-radius:20px;background:var(--primary-light);color:var(--primary-dark);}
+  .wrap{width:100%;max-width:1400px;margin:0 auto;padding:22px 28px 56px;}
+  .intro{color:var(--muted);font-size:13.5px;line-height:1.7;margin:0 2px 16px;}
+  .sec{margin-bottom:26px;}
+  .sec-head{display:flex;align-items:center;gap:8px;margin:0 2px 12px;}
+  .sec-head .bar{width:4px;height:16px;border-radius:2px;background:var(--primary);}
+  .sec-head h2{font-size:15px;font-weight:800;color:#0f172a;}
+  .sec-head .cnt{font-size:12px;color:var(--muted);font-weight:600;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;}
+  .sheet-card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:16px 16px 14px;
+        box-shadow:0 4px 18px rgba(31,41,55,.06);display:flex;flex-direction:column;gap:8px;text-decoration:none;color:inherit;
+        transition:transform .14s, box-shadow .14s, border-color .14s;}
+  .sheet-card:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(16,185,129,.14);border-color:rgba(16,185,129,.45);}
+  .sheet-card .head{display:flex;align-items:center;gap:10px;}
+  .sheet-card .ico{width:38px;height:38px;border-radius:10px;background:var(--primary-light);
+        display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;}
+  .sheet-card h3{font-size:15px;font-weight:800;}
+  .sheet-card .tag{display:inline-block;font-size:11px;font-weight:700;color:var(--primary-dark);
+        background:var(--primary-light);border-radius:20px;padding:2px 10px;margin-top:3px;}
+  .sheet-card p{color:var(--muted);font-size:12.5px;line-height:1.65;flex:1;}
+  .sheet-card p b{color:#334155;}
+  .open{display:block;width:100%;padding:9px 16px;border:0;border-radius:10px;margin-top:auto;
+      background:var(--primary);color:#fff;font-size:13.5px;font-weight:800;cursor:pointer;font-family:inherit;
+      transition:all .16s;text-align:center;}
+  .sheet-card:hover .open{background:var(--primary-dark);}
+  .empty{background:#fff;border:1px dashed #cbd5e1;border-radius:14px;padding:44px 20px;text-align:center;color:var(--muted);font-size:13.5px;line-height:1.9;}
+  .empty .big{font-size:34px;display:block;margin-bottom:8px;}
+  .foot{text-align:center;font-size:12px;color:#94a3b8;padding:20px 0 0;}
+  @media (max-width:640px){ .grid{grid-template-columns:1fr;} .wrap{padding:18px 14px 40px;} .sheet-card{padding:16px 14px;} }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <h1>培训资料</h1>
+    <span class="badge">在线文档 / 文件</span>
+  </div>
+
+  <div class="wrap">
+    <p class="intro">培训要用的在线文档和文件都从这里进：点卡片直接打开原文档，内容以原文档为准。</p>
+    <div id="docs"></div>
+    <div class="foot">尤赫售前客服工作台 · 培训资料</div>
+  </div>
+
+<script>
+  // ⚠️ 培训资料目录：一条 = 一张卡片。
+  //    { group:'分类名', icon:'📘', title:'标题', tag:'在线文档|文件', desc:'说明(可含<b>)', url:'完整链接' }
+  //    group 相同的自动归为一节；url 留空会显示「链接待配置」。
+  //    往这个数组里加一条即可，页面自动出卡片，不用改其它代码。
+  const TRAINING_DOCS = [
+  ];
+
+  (function render() {
+    const box = document.getElementById('docs');
+    const docs = (TRAINING_DOCS || []).filter(Boolean);
+    if (!docs.length) {
+      box.innerHTML = '<div class="empty"><span class="big">📂</span>培训资料目录整理中，挂好后从这页直接点开。</div>';
+      return;
+    }
+    // 按 group 出现顺序分组（没写 group 的归「其他资料」）
+    const order = [];
+    const byGroup = {};
+    docs.forEach(function (d) {
+      const g = (d.group || '其他资料').trim();
+      if (!byGroup[g]) { byGroup[g] = []; order.push(g); }
+      byGroup[g].push(d);
+    });
+    box.innerHTML = order.map(function (g) {
+      const items = byGroup[g];
+      const cards = items.map(function (d) {
+        const hasUrl = !!(d.url && String(d.url).trim());
+        const head = '<div class="head"><div class="ico">' + (d.icon || '📄') + '</div>' +
+          '<div><h3>' + (d.title || '未命名资料') + '</h3>' +
+          (d.tag ? '<span class="tag">' + d.tag + '</span>' : '') + '</div></div>';
+        const desc = d.desc ? '<p>' + d.desc + '</p>' : '<p></p>';
+        const btn = hasUrl
+          ? '<span class="open">打开 →</span>'
+          : '<span class="open" style="background:#cbd5e1;cursor:not-allowed;">链接待配置</span>';
+        if (hasUrl) {
+          return '<a class="sheet-card" href="' + d.url + '" target="_blank" rel="noopener">' + head + desc + btn + '</a>';
+        }
+        return '<div class="sheet-card">' + head + desc + btn + '</div>';
+      }).join('');
+      return '<div class="sec"><div class="sec-head"><span class="bar"></span><h2>' + g +
+        '</h2><span class="cnt">' + items.length + ' 份</span></div><div class="grid">' + cards + '</div></div>';
+    }).join('');
+  })();
+</script>
+</body>
+</html>
