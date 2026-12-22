@@ -38,10 +38,43 @@
       background:var(--primary);color:#fff;font-size:13.5px;font-weight:800;cursor:pointer;font-family:inherit;
       transition:all .16s;text-align:center;}
   .sheet-card:hover .open{background:var(--primary-dark);}
+
+  /* ── 带目录的文档面板 ── */
+  .doc-panel{background:#fff;border:1px solid var(--border);border-radius:16px;padding:20px 22px 18px;
+        box-shadow:0 6px 22px rgba(31,41,55,.07);}
+  .doc-top{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;}
+  .doc-top .ico{width:46px;height:46px;border-radius:12px;background:var(--primary-light);
+        display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;}
+  .doc-top .meta{flex:1;min-width:200px;}
+  .doc-top h3{font-size:17px;font-weight:800;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .doc-top .tag{display:inline-block;font-size:11px;font-weight:700;color:var(--primary-dark);
+        background:var(--primary-light);border-radius:20px;padding:2px 10px;}
+  .doc-top .desc{color:var(--muted);font-size:13px;line-height:1.7;margin-top:6px;}
+  .doc-top .desc b{color:#334155;}
+  .doc-open{flex-shrink:0;display:inline-flex;align-items:center;gap:6px;padding:10px 18px;border-radius:10px;
+        background:var(--primary);color:#fff;font-size:13.5px;font-weight:800;text-decoration:none;
+        transition:background .16s;align-self:center;}
+  .doc-open:hover{background:var(--primary-dark);}
+  .toc-sep{height:1px;background:var(--border);margin:16px 0 14px;}
+  .toc-label{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:800;color:#0f172a;margin-bottom:12px;}
+  .toc-label .n{font-size:11.5px;color:var(--muted);font-weight:600;}
+  .toc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;}
+  .toc-ch{border:1px solid var(--border);border-radius:12px;padding:11px 13px;background:#fcfefd;
+        transition:border-color .14s, box-shadow .14s, background .14s;display:flex;flex-direction:column;gap:7px;}
+  .toc-ch:hover{border-color:rgba(16,185,129,.45);box-shadow:0 6px 18px rgba(16,185,129,.12);background:#fff;}
+  .toc-ch-title{display:flex;align-items:baseline;gap:8px;text-decoration:none;color:#0f172a;
+        font-size:13.5px;font-weight:800;line-height:1.5;}
+  .toc-ch-title:hover{color:var(--primary-dark);}
+  .toc-ch-title .arrow{font-size:11px;color:var(--primary);font-weight:700;flex-shrink:0;}
+  .toc-subs{display:flex;flex-wrap:wrap;gap:6px;padding-left:2px;}
+  .toc-sub{font-size:12px;font-weight:600;color:#475569;text-decoration:none;background:#f1f5f9;
+        border-radius:8px;padding:4px 10px;line-height:1.4;transition:all .14s;}
+  .toc-sub:hover{background:var(--primary-light);color:var(--primary-dark);}
+
   .empty{background:#fff;border:1px dashed #cbd5e1;border-radius:14px;padding:44px 20px;text-align:center;color:var(--muted);font-size:13.5px;line-height:1.9;}
   .empty .big{font-size:34px;display:block;margin-bottom:8px;}
   .foot{text-align:center;font-size:12px;color:#94a3b8;padding:20px 0 0;}
-  @media (max-width:640px){ .grid{grid-template-columns:1fr;} .wrap{padding:18px 14px 40px;} .sheet-card{padding:16px 14px;} }
+  @media (max-width:640px){ .grid{grid-template-columns:1fr;} .toc-grid{grid-template-columns:1fr;} .wrap{padding:18px 14px 40px;} .sheet-card{padding:16px 14px;} .doc-panel{padding:16px 14px;} }
 </style>
 </head>
 <body>
@@ -57,12 +90,107 @@
   </div>
 
 <script>
-  // ⚠️ 培训资料目录：一条 = 一张卡片。
+  // ⚠️ 培训资料目录：一条 = 一份资料。
   //    { group:'分类名', icon:'📘', title:'标题', tag:'在线文档|文件', desc:'说明(可含<b>)', url:'完整链接' }
   //    group 相同的自动归为一节；url 留空会显示「链接待配置」。
+  //    可选 toc:[ { t:'章节名', id:'飞书 block_id', sub:[ { t:'小节名', id:'block_id' } ] } ]
+  //    写了 toc 的资料会自动展开成「文档面板 + 章节目录」，点目录项打开原文档对应位置。
   //    往这个数组里加一条即可，页面自动出卡片，不用改其它代码。
   const TRAINING_DOCS = [
+    {
+      group: '新人第一课',
+      icon: '📘',
+      title: '美瞳通用知识',
+      tag: '在线文档',
+      desc: '新人第一课，入职先看这份。<b>8 章</b>：美瞳是什么 → 镜片四个维度 → 工艺 → 上手三件事 → 护理禁忌 → 验光单 → 术语对照。',
+      url: 'https://feishu.doubao.com/docx/U2h2dRZyAo0I7Fxt04NcQKH6nSE',
+      toc: [
+        { t:'一、美瞳是什么', id:'doxcnYp8Fac4nfOGAfgRaBzOGxc' },
+        { t:'二、镜片从四个维度看', id:'doxcn0eKmCoxe68iiBq1lDeDVQX', sub:[
+            { t:'2.1 按更换周期', id:'doxcnABlx3RjNbY9Z2A3Sc5Wsrf' },
+            { t:'2.2 按材质', id:'doxcnclJ9ZQHE7IAa91ISjh2NG0' },
+            { t:'2.3 按花色风格', id:'doxcnfwdWyzQ5dc1P9ifjH9sxKb' },
+            { t:'2.4 按锁边工艺', id:'doxcnFpqIZflfsMyteMdL3KS5Qf' }
+        ] },
+        { t:'三、工艺：三明治是底线，其余看具体产品', id:'doxcnR0t7GPxVyq643Pp6BJ0geb' },
+        { t:'四、拿到镜片先做三件事', id:'doxcnRmStkVptHWoZtCQkOtXJzd', sub:[
+            { t:'4.1 检查', id:'doxcn0K2r5fwOTAkeqA2l3YWhcg' },
+            { t:'4.2 分清正反', id:'doxcnl0p8EaYzGWzXdGrNrt2BIg' },
+            { t:'4.3 上手', id:'doxcnuduvKtjJO0IUtV0ujrM3Dh' }
+        ] },
+        { t:'五、日常护理与禁忌', id:'doxcnY3IFWHqF3wqfB1obFxBTRg', sub:[
+            { t:'5.1 护理液和镜盒', id:'doxcniQ5fketNTYDHHWGMpCJbCe' },
+            { t:'5.2 这些情况不能戴', id:'doxcneua5tFK0HUi9iSokvEHRTe' },
+            { t:'5.3 出现不适怎么处理', id:'doxcn7ZxJ3DxXk0HtP4pLwQIh5U' }
+        ] },
+        { t:'六、看懂验光单', id:'doxcnQ3Q83n3wApUNrlAga2Zw9c' },
+        { t:'七、术语对照', id:'doxcnH79m31YnqCBgTWXyBClqad' },
+        { t:'八、这份文档和其他几份怎么分工', id:'doxcnkFRQC6rklPAvRG4V8POygb' }
+      ]
+    }
   ];
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  // 带目录的资料 → 文档面板（头部 + 章节目录）
+  function renderDocPanel(d) {
+    const base = String(d.url || '').trim();
+    const hasUrl = !!base;
+    const toc = Array.isArray(d.toc) ? d.toc : [];
+    const secCount = toc.reduce(function (n, c) { return n + 1 + ((c.sub && c.sub.length) || 0); }, 0);
+    const href = function (id) {
+      return hasUrl ? (base + (id ? '#' + id : '')) : '';
+    };
+    const chapters = toc.map(function (c) {
+      const titleInner = '<span>' + esc(c.t) + '</span>' + (hasUrl ? '<span class="arrow">↗</span>' : '');
+      const titleHtml = hasUrl
+        ? '<a class="toc-ch-title" href="' + esc(href(c.id)) + '" target="_blank" rel="noopener">' + titleInner + '</a>'
+        : '<div class="toc-ch-title">' + titleInner + '</div>';
+      const subs = (c.sub && c.sub.length)
+        ? '<div class="toc-subs">' + c.sub.map(function (s) {
+            return hasUrl
+              ? '<a class="toc-sub" href="' + esc(href(s.id)) + '" target="_blank" rel="noopener">' + esc(s.t) + '</a>'
+              : '<span class="toc-sub">' + esc(s.t) + '</span>';
+          }).join('') + '</div>'
+        : '';
+      return '<div class="toc-ch">' + titleHtml + subs + '</div>';
+    }).join('');
+    return '<div class="doc-panel" data-doc="' + esc(d.title || '') + '">' +
+        '<div class="doc-top">' +
+          '<div class="ico">' + (d.icon || '📘') + '</div>' +
+          '<div class="meta">' +
+            '<h3>' + esc(d.title || '未命名资料') + (d.tag ? '<span class="tag">' + esc(d.tag) + '</span>' : '') + '</h3>' +
+            (d.desc ? '<div class="desc">' + d.desc + '</div>' : '') +
+          '</div>' +
+          (hasUrl
+            ? '<a class="doc-open" href="' + esc(base) + '" target="_blank" rel="noopener">打开全文 →</a>'
+            : '<span class="doc-open" style="background:#cbd5e1;">链接待配置</span>') +
+        '</div>' +
+        (toc.length
+          ? '<div class="toc-sep"></div>' +
+            '<div class="toc-label">📑 文档目录<span class="n">' + toc.length + ' 章 · ' + secCount + ' 节</span></div>' +
+            '<div class="toc-grid">' + chapters + '</div>'
+          : '') +
+      '</div>';
+  }
+
+  // 普通资料 → 外链卡片
+  function renderSheetCard(d) {
+    const hasUrl = !!(d.url && String(d.url).trim());
+    const head = '<div class="head"><div class="ico">' + (d.icon || '📄') + '</div>' +
+      '<div><h3>' + esc(d.title || '未命名资料') + '</h3>' +
+      (d.tag ? '<span class="tag">' + esc(d.tag) + '</span>' : '') + '</div></div>';
+    const desc = d.desc ? '<p>' + d.desc + '</p>' : '<p></p>';
+    const btn = hasUrl
+      ? '<span class="open">打开 →</span>'
+      : '<span class="open" style="background:#cbd5e1;cursor:not-allowed;">链接待配置</span>';
+    if (hasUrl) {
+      return '<a class="sheet-card" href="' + esc(d.url) + '" target="_blank" rel="noopener">' + head + desc + btn + '</a>';
+    }
+    return '<div class="sheet-card">' + head + desc + btn + '</div>';
+  }
 
   (function render() {
     const box = document.getElementById('docs');
@@ -81,22 +209,12 @@
     });
     box.innerHTML = order.map(function (g) {
       const items = byGroup[g];
-      const cards = items.map(function (d) {
-        const hasUrl = !!(d.url && String(d.url).trim());
-        const head = '<div class="head"><div class="ico">' + (d.icon || '📄') + '</div>' +
-          '<div><h3>' + (d.title || '未命名资料') + '</h3>' +
-          (d.tag ? '<span class="tag">' + d.tag + '</span>' : '') + '</div></div>';
-        const desc = d.desc ? '<p>' + d.desc + '</p>' : '<p></p>';
-        const btn = hasUrl
-          ? '<span class="open">打开 →</span>'
-          : '<span class="open" style="background:#cbd5e1;cursor:not-allowed;">链接待配置</span>';
-        if (hasUrl) {
-          return '<a class="sheet-card" href="' + d.url + '" target="_blank" rel="noopener">' + head + desc + btn + '</a>';
-        }
-        return '<div class="sheet-card">' + head + desc + btn + '</div>';
-      }).join('');
-      return '<div class="sec"><div class="sec-head"><span class="bar"></span><h2>' + g +
-        '</h2><span class="cnt">' + items.length + ' 份</span></div><div class="grid">' + cards + '</div></div>';
+      const panels = items.filter(function (d) { return Array.isArray(d.toc) && d.toc.length; });
+      const cards = items.filter(function (d) { return !(Array.isArray(d.toc) && d.toc.length); });
+      const panelHtml = panels.map(renderDocPanel).join('');
+      const cardHtml = cards.length ? '<div class="grid">' + cards.map(renderSheetCard).join('') + '</div>' : '';
+      return '<div class="sec"><div class="sec-head"><span class="bar"></span><h2>' + esc(g) +
+        '</h2><span class="cnt">' + items.length + ' 份</span></div>' + panelHtml + cardHtml + '</div>';
     }).join('');
   })();
 </script>
