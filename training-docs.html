@@ -41,7 +41,7 @@
 
   /* ── 带目录的文档面板 ── */
   .doc-panel{background:#fff;border:1px solid var(--border);border-radius:16px;padding:20px 22px 18px;
-        box-shadow:0 6px 22px rgba(31,41,55,.07);}
+        box-shadow:0 6px 22px rgba(31,41,55,.07);margin-bottom:14px;}
   .doc-top{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;}
   .doc-top .ico{width:46px;height:46px;border-radius:12px;background:var(--primary-light);
         display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;}
@@ -58,18 +58,26 @@
   .toc-sep{height:1px;background:var(--border);margin:16px 0 14px;}
   .toc-label{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:800;color:#0f172a;margin-bottom:12px;}
   .toc-label .n{font-size:11.5px;color:var(--muted);font-weight:600;}
-  .toc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;}
+  .toc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;align-items:start;}
   .toc-ch{border:1px solid var(--border);border-radius:12px;padding:11px 13px;background:#fcfefd;
         transition:border-color .14s, box-shadow .14s, background .14s;display:flex;flex-direction:column;gap:7px;}
   .toc-ch:hover{border-color:rgba(16,185,129,.45);box-shadow:0 6px 18px rgba(16,185,129,.12);background:#fff;}
+  .toc-ch.wide{grid-column:1/-1;}
   .toc-ch-title{display:flex;align-items:baseline;gap:8px;text-decoration:none;color:#0f172a;
         font-size:13.5px;font-weight:800;line-height:1.5;}
   .toc-ch-title:hover{color:var(--primary-dark);}
   .toc-ch-title .arrow{font-size:11px;color:var(--primary);font-weight:700;flex-shrink:0;}
-  .toc-subs{display:flex;flex-wrap:wrap;gap:6px;padding-left:2px;}
-  .toc-sub{font-size:12px;font-weight:600;color:#475569;text-decoration:none;background:#f1f5f9;
-        border-radius:8px;padding:4px 10px;line-height:1.4;transition:all .14s;}
+  .toc-subs{display:flex;flex-direction:column;gap:2px;}
+  .toc-ch.wide .toc-subs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:2px 16px;}
+  .toc-sub{display:flex;align-items:flex-start;gap:6px;font-size:12.5px;font-weight:600;color:#475569;
+        text-decoration:none;line-height:1.5;padding:3px 6px;border-radius:6px;transition:all .14s;}
   .toc-sub:hover{background:var(--primary-light);color:var(--primary-dark);}
+  .toc-sub .dot{color:#cbd5e1;flex-shrink:0;}
+  .toc-sub-wrap{display:flex;flex-direction:column;gap:2px;}
+  .toc-sub2{display:flex;flex-wrap:wrap;gap:5px;margin:1px 0 4px 16px;}
+  .toc-sub2 a{font-size:11.5px;font-weight:600;color:#64748b;background:#f1f5f9;border-radius:6px;
+        padding:2px 8px;text-decoration:none;line-height:1.5;transition:all .14s;}
+  .toc-sub2 a:hover{background:var(--primary-light);color:var(--primary-dark);}
 
   .empty{background:#fff;border:1px dashed #cbd5e1;border-radius:14px;padding:44px 20px;text-align:center;color:var(--muted);font-size:13.5px;line-height:1.9;}
   .empty .big{font-size:34px;display:block;margin-bottom:8px;}
@@ -93,14 +101,14 @@
   // ⚠️ 培训资料目录：一条 = 一份资料。
   //    { group:'分类名', icon:'📘', title:'标题', tag:'在线文档|文件', desc:'说明(可含<b>)', url:'完整链接' }
   //    group 相同的自动归为一节；url 留空会显示「链接待配置」。
-  //    可选 toc:[ { t:'章节名', id:'飞书 block_id', sub:[ { t:'小节名', id:'block_id' } ] } ]
+  //    可选 toc:[ { t:'章节名', id:'飞书 block_id', sub:[ { t:'小节名', id:'block_id', sub:[ { t:'更深一级', id:'block_id' } ] } ] } ]
   //    写了 toc 的资料会自动展开成「文档面板 + 章节目录」，点目录项打开原文档对应位置。
   //    往这个数组里加一条即可，页面自动出卡片，不用改其它代码。
   const TRAINING_DOCS = [
     {
-      group: '新人第一课',
+      group: '新人培训',
       icon: '📘',
-      title: '美瞳通用知识',
+      title: '第一课 · 美瞳通用知识',
       tag: '在线文档',
       desc: '新人第一课，入职先看这份。<b>8 章</b>：美瞳是什么 → 镜片四个维度 → 工艺 → 上手三件事 → 护理禁忌 → 验光单 → 术语对照。',
       url: 'https://feishu.doubao.com/docx/U2h2dRZyAo0I7Fxt04NcQKH6nSE',
@@ -127,6 +135,39 @@
         { t:'七、术语对照', id:'doxcnH79m31YnqCBgTWXyBClqad' },
         { t:'八、这份文档和其他几份怎么分工', id:'doxcnkFRQC6rklPAvRG4V8POygb' }
       ]
+    },
+    {
+      group: '新人培训',
+      icon: '📐',
+      title: '第二课 · 参数篇',
+      tag: '在线文档',
+      desc: '美瞳参数看这一份。<b>7 章</b>：参数速查表 → 直径 / 着色直径 / 基弧 / 含水量 / 透氧量 / 中心厚度 / 度数 → 参数关系图 → 客服常见问答 → 客户问参数的处理顺序。',
+      url: 'https://feishu.doubao.com/wiki/DNicwgSWCi0h8nkL5LpcjUrhnFe',
+      toc: [
+        { t:'一、美瞳 vs 隐形眼镜：快速区分', id:'doxcnSyOKnZ0LkxTvGmSwrebmac' },
+        { t:'二、核心参数速查表', id:'doxcnDW3tX1yup4YxSM5ZuzVtnf' },
+        { t:'三、参数详解', id:'doxcnlDXOdT8r6crSktDtmsnFRe', sub:[
+            { t:'1. 直径（DIA）—— 镜片总大小', id:'doxcnJrLMkZYwsj3gnhvCEWI1Fg' },
+            { t:'2. 着色直径 —— 真正的放大效果', id:'doxcnBRJofTJzZOWavYzuR5ELAg' },
+            { t:'3. 基弧（BC）—— 贴合度核心', id:'doxcnWd79qcpdzaZMFL3awY1Rye' },
+            { t:'4. 含水量 —— 双刃剑', id:'doxcnFeFmL0sQI43w0Tv2LKC41f' },
+            { t:'5. 透氧量（Dk/t）—— 正确认识透氧性能', id:'doxcnLeippBvisFReT4lCMkvzMe', sub:[
+                { t:'① 两个概念要分清', id:'doxcnasLwfz07q637HayWaDFC6g' },
+                { t:'② 国标怎么说？', id:'doxcnPVN7I1EE9hO4lyS45X5aCb' },
+                { t:'③ 材质对比（供参考，非合规标准）', id:'doxcnEn4yOZy8l5NkbxWuPDKQBf' },
+                { t:'④ 常见误区纠正', id:'doxcnioyXz4Cs3hoFu2ADbAJhkc' }
+              ] },
+            { t:'6. 中心厚度 —— 舒适度 vs 操作性', id:'doxcnnbaDHEf6FutK1sh8jK69Bg' },
+            { t:'7. 度数 —— 别搞错', id:'doxcnHBQl4gavvISTGrXQdkzAiA' }
+          ] },
+        { t:'四、参数关系图', id:'doxcn2pWFPfba5rBAqTwYSLxi5c' },
+        { t:'五、客服常见问题速答', id:'doxcnQ4ZWZN7hVzjixp4gx5WFud' },
+        { t:'六、客户问参数时，处理顺序是什么', id:'doxcniUtC0gb7PeqytqUJcs0rle', sub:[
+            { t:'6.1 四步动作', id:'doxcn4ZMwhCE1RCoUVMhqsYOgOd' },
+            { t:'6.2 三句不能说', id:'doxcnQG0oKr7Quy839VhXcZgxqf' }
+          ] },
+        { t:'一句话总结', id:'doxcnRjrp5z9KzT0GTTXGBkEaKf' }
+      ]
     }
   ];
 
@@ -134,28 +175,37 @@
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  // 带目录的资料 → 文档面板（头部 + 章节目录）
+  // 带目录的资料 → 文档面板（头部 + 章节目录；支持 3 级）
   function renderDocPanel(d) {
     const base = String(d.url || '').trim();
     const hasUrl = !!base;
     const toc = Array.isArray(d.toc) ? d.toc : [];
-    const secCount = toc.reduce(function (n, c) { return n + 1 + ((c.sub && c.sub.length) || 0); }, 0);
-    const href = function (id) {
-      return hasUrl ? (base + (id ? '#' + id : '')) : '';
+    let secCount = 0;
+    toc.forEach(function (c) {
+      secCount += 1;
+      (c.sub || []).forEach(function (s) { secCount += 1 + ((s.sub && s.sub.length) || 0); });
+    });
+    const href = function (id) { return hasUrl ? (base + (id ? '#' + id : '')) : ''; };
+    const link = function (cls, text, id) {
+      if (!hasUrl) return '<div class="' + cls + '">' + text + '</div>';
+      return '<a class="' + cls + '" href="' + esc(href(id)) + '" target="_blank" rel="noopener">' + text + '</a>';
     };
     const chapters = toc.map(function (c) {
-      const titleInner = '<span>' + esc(c.t) + '</span>' + (hasUrl ? '<span class="arrow">↗</span>' : '');
-      const titleHtml = hasUrl
-        ? '<a class="toc-ch-title" href="' + esc(href(c.id)) + '" target="_blank" rel="noopener">' + titleInner + '</a>'
-        : '<div class="toc-ch-title">' + titleInner + '</div>';
-      const subs = (c.sub && c.sub.length)
-        ? '<div class="toc-subs">' + c.sub.map(function (s) {
-            return hasUrl
-              ? '<a class="toc-sub" href="' + esc(href(s.id)) + '" target="_blank" rel="noopener">' + esc(s.t) + '</a>'
-              : '<span class="toc-sub">' + esc(s.t) + '</span>';
-          }).join('') + '</div>'
-        : '';
-      return '<div class="toc-ch">' + titleHtml + subs + '</div>';
+      const arrow = hasUrl ? '<span class="arrow">↗</span>' : '';
+      const titleHtml = link('toc-ch-title', '<span>' + esc(c.t) + '</span>' + arrow, c.id);
+      const subs = (c.sub && c.sub.length) ? '<div class="toc-subs">' + c.sub.map(function (s) {
+        const row = link('toc-sub', '<span class="dot">·</span><span>' + esc(s.t) + '</span>', s.id);
+        const grand = (s.sub && s.sub.length)
+          ? '<div class="toc-sub2">' + s.sub.map(function (g) {
+              return hasUrl
+                ? '<a href="' + esc(href(g.id)) + '" target="_blank" rel="noopener">' + esc(g.t) + '</a>'
+                : '<span>' + esc(g.t) + '</span>';
+            }).join('') + '</div>'
+          : '';
+        return (grand ? '<div class="toc-sub-wrap">' + row + grand + '</div>' : row);
+      }).join('') + '</div>' : '';
+      const wide = (c.sub && c.sub.length >= 5) ? ' wide' : '';
+      return '<div class="toc-ch' + wide + '">' + titleHtml + subs + '</div>';
     }).join('');
     return '<div class="doc-panel" data-doc="' + esc(d.title || '') + '">' +
         '<div class="doc-top">' +
