@@ -371,7 +371,7 @@ body {
 
 .page { display: none; padding: 32px 40px; }
 .page.active { display: block; }
-#page-qc.active, #page-gift.active, #page-diversion.active, #page-rules.active, #page-checklist.active, #page-price-quiz.active, #page-quiz-results.active, #page-learning.active, #page-learning-board.active, #page-huaming.active, #page-restock.active, #page-biz-contacts.active, #page-pdd-rules.active, #page-sopguide.active, #page-patterns.active { display: flex; height: 100vh; overflow: hidden; }
+#page-qc.active, #page-gift.active, #page-diversion.active, #page-rules.active, #page-checklist.active, #page-price-quiz.active, #page-quiz-results.active, #page-learning.active, #page-learning-board.active, #page-huaming.active, #page-restock.active, #page-biz-contacts.active, #page-pdd-rules.active, #page-sopguide.active, #page-training-docs.active, #page-patterns.active { display: flex; height: 100vh; overflow: hidden; }
 
 /* Header */
 .page-header { margin-bottom: 28px; }
@@ -2306,6 +2306,7 @@ body {
     <div class="nav-group" data-g="docs">
       <div class="nav-group-head" onclick="toggleNavGroup(this)"><span>常用资料</span><span class="ng-arrow">▾</span></div>
       <div class="nav-group-body">
+        <div class="nav-item" data-page="training-docs" title="培训资料：在线文档和文件的目录入口"><span class="icon">📂</span><span>培训资料</span></div>
         <div class="nav-item" data-page="rules" title="平台规则"><span class="icon">📏</span><span>平台规则</span></div>
         <div class="nav-item" data-page="price-quiz" title="客服考试试卷（试卷一 / 试卷二）"><span class="icon">📝</span><span>客服考试</span></div>
         <div class="nav-item admin-only-nav" data-page="quiz-results" title="考核成绩（仅管理员，查看新客服交卷分数）" style="display:none;"><span class="icon">📝</span><span>考核成绩</span></div>
@@ -3969,6 +3970,11 @@ body {
   </div>
   <div class="page" id="page-diversion" style="padding:0;overflow:hidden;flex-direction:column;">
     <iframe id="diversion-iframe" src="about:blank" data-src="diversion.html?v=20261211d" style="flex:1;border:none;width:100%;"></iframe>
+  </div>
+
+  <!-- ===== 培训资料目录（在线文档 / 文件入口，2026-12-22） ===== -->
+  <div class="page" id="page-training-docs" style="padding:0;overflow:hidden;flex-direction:column;">
+    <iframe id="training-docs-iframe" src="about:blank" data-src="training-docs.html?v=20261222a" style="flex:1;border:none;width:100%;"></iframe>
   </div>
 
   <!-- ===== 接待SOP（2026-11-16，豆包表格同步） ===== -->
@@ -12478,6 +12484,14 @@ function switchPage(page) {
       divIframe.removeAttribute('data-src');
       var finalSrc = baseSrc + '&g=' + encodeURIComponent(myGrp);
       if (divIframe.src.indexOf(finalSrc) < 0) divIframe.src = finalSrc;
+    }
+  }
+  if (page === 'training-docs') {
+    // 培训资料目录：延迟加载 iframe（首次点击才加载）
+    const tdIframe = document.getElementById('training-docs-iframe');
+    if (tdIframe && tdIframe.getAttribute('data-src') && tdIframe.src !== tdIframe.getAttribute('data-src')) {
+      tdIframe.src = tdIframe.getAttribute('data-src');
+      tdIframe.removeAttribute('data-src');
     }
   }
   if (page === 'price-quiz') {
