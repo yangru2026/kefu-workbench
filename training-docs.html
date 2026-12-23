@@ -225,6 +225,25 @@
         { t:'女高系列', id:'doxcnp4BHQ2kIFBcZ0gyZgAuEAg' },
         { t:'拼多多专属', id:'doxcnsEOhs3Rpelz5RC94fA3Cpd' }
       ]
+    },
+    {
+      group: 'YOUHOO / 极氧',
+      icon: '💨',
+      title: '极氧 · 产品信息和知识',
+      tag: '在线文档',
+      desc: '极氧产品看这一份：材质 / 厂家（双生产线）/ 产品类型·规格 / 链接与到手价 / 度数 / 透氧量 / 直径 / 买赠规则 / 季抛·半年抛同一链接两种抛型。',
+      url: 'https://feishu.doubao.com/docx/WOSGd2CCcomBlqxF5zBc9S0Cn9g',
+      toc: [
+        { t:'材质', id:'doxcnCqWU6qXKTc5HLE8XMIwx1f' },
+        { t:'厂家（双生产线）', id:'doxcnm5DCnhB09k1XJzWcrIgEAd' },
+        { t:'产品类型·规格', id:'doxcnjz1prL2PQlbBUaAkELaQnd' },
+        { t:'链接与到手价', id:'doxcnuBAMoSsS5nqpbUI9Q36Jph' },
+        { t:'度数', id:'doxcn5skwEEXIuee7hKa9CWzq0e' },
+        { t:'透氧量', id:'doxcnWBAgReCNybrnBJHO852Ryh' },
+        { t:'直径', id:'doxcn5TRKYrvTQ4UV5XiJyZgb6c' },
+        { t:'买赠规则', id:'doxcnXtzRn9IntknWjSfNAYLOZg' },
+        { t:'季抛／半年抛：同一链接两种抛型', id:'doxcnr6B3ljvKhpSnZARUy36iyc' }
+      ]
     }
   ];
 
@@ -309,7 +328,7 @@
         const hasUrl = !!(d.url && String(d.url).trim());
         const toc = Array.isArray(d.toc) ? d.toc : [];
         const cnt = countToc(toc);
-        const meta = '<div class="dc-foot"><span>' + (toc.length ? (cnt.ch + ' 章 · ' + cnt.sec + ' 节 · 目录在左侧') : '') + '</span>' +
+        const meta = '<div class="dc-foot"><span>' + (toc.length ? (cnt.ch + ' 章' + (cnt.sec ? ' · ' + cnt.sec + ' 节' : '') + ' · 目录在左侧') : '') + '</span>' +
           (hasUrl ? '<span class="dc-go">打开全文 →</span>' : '<span class="dc-pending">链接待配置</span>') + '</div>';
         const inner = '<div class="dc-ico">' + (d.icon || '📄') + '</div>' +
           '<div class="dc-body">' +
