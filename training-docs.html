@@ -103,6 +103,18 @@
   .empty .big{font-size:32px;display:block;margin-bottom:8px;}
   .foot{text-align:center;font-size:12px;color:#94a3b8;padding:16px 0 0;}
 
+  /* 分组提醒条：和别的平台不一样、要特别记住的规则 */
+  .gnote{display:flex;gap:10px;background:#fffbeb;border:1px solid #fde68a;border-left:4px solid #f59e0b;
+         border-radius:12px;padding:11px 14px;margin:0 0 11px;}
+  .gnote .gn-ic{font-size:17px;line-height:1.4;flex-shrink:0;}
+  .gnote .gn-body{flex:1;min-width:0;}
+  .gnote .gn-title{font-size:13px;font-weight:800;color:#92400e;margin-bottom:5px;}
+  .gnote ul{list-style:none;display:flex;flex-direction:column;gap:4px;}
+  .gnote li{display:flex;align-items:flex-start;gap:7px;font-size:12.5px;line-height:1.65;color:#78350f;}
+  .gnote li .k{flex-shrink:0;font-weight:800;color:#b45309;background:rgba(245,158,11,.16);
+               border-radius:6px;padding:0 7px;line-height:20px;margin-top:1px;font-size:11.5px;white-space:nowrap;}
+  .gnote li .v b{color:#92400e;}
+
   @media (max-width:900px){
     body{height:auto;overflow:auto;display:block;}
     .layout{flex-direction:column;overflow:visible;height:auto;}
@@ -437,6 +449,20 @@
     }
   ];
 
+  // ⚠️ 分组提醒（只对指定分组生效，渲染在该分组标题下方、卡片上方）：
+  //    GROUP_NOTICES = { '分组名': { icon:'⚠️', title:'提醒标题', items:[ { k:'标签', v:'内容(可含<b>)' } ] } }
+  const GROUP_NOTICES = {
+    '拼多多': {
+      icon: '⚠️',
+      title: '拼多多特别注意（和其他平台不一样的地方）',
+      items: [
+        { k: '发货时效', v: '拼多多发货时效 <b>24 小时</b>，<b>不能操作延期发货</b>。' },
+        { k: '花色缺货流程', v: '1 告知客户 → 2 协商先发赠品 / 先发有货的 → 3 订单备注：<b>【先发赠品 / 先发有货的】</b>' },
+        { k: '客户要求延迟发', v: '1 告知客户店铺发货时效，平台不能操作延迟发货 → 2 协商先发一个小赠品订单，先显示发货避免超时，美瞳到要求时间再发出' }
+      ]
+    }
+  };
+
   function esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
@@ -518,8 +544,17 @@
         }
         return '<div class="dcard">' + inner + '</div>';
       }).join('');
+      const note = (typeof GROUP_NOTICES !== 'undefined') && GROUP_NOTICES[g];
+      const noteHtml = note
+        ? '<div class="gnote"><div class="gn-ic">' + (note.icon || '⚠️') + '</div><div class="gn-body">' +
+            '<div class="gn-title">' + esc(note.title || '') + '</div><ul>' +
+            (note.items || []).map(function (it) {
+              return '<li><span class="k">' + esc(it.k || '') + '</span><span class="v">' + (it.v || '') + '</span></li>';
+            }).join('') +
+          '</ul></div></div>'
+        : '';
       return '<div class="sec"><div class="sec-head"><span class="bar"></span><h2>' + esc(g) +
-        '</h2><span class="cnt">' + items.length + ' 份</span></div><div class="grid">' + cards + '</div></div>';
+        '</h2><span class="cnt">' + items.length + ' 份</span></div>' + noteHtml + '<div class="grid">' + cards + '</div></div>';
     }).join('');
   }
 
