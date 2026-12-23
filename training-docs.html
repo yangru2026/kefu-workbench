@@ -136,6 +136,7 @@
   //    group 相同的自动归为一节；url 留空会显示「链接待配置」。
   //    可选 toc:[ { t:'章节名', id:'飞书 block_id', sub:[ { t:'小节名', id:'block_id', sub:[ { t:'更深一级', id:'block_id' } ] } ] } ]
   //    写了 toc：右侧出一张紧凑卡片 + 左侧目录树里挂这套章节目录（点章节打开原文档对应位置）。
+  //    表格类资料没有 block_id：toc 项写成 { t:'页签名', u:'完整链接(?sheet=...)' }，并可加 unit:'个页签' 改卡片量词。
   //    往这个数组里加一条即可，页面自动出卡片和目录，不用改其它代码。
   const TRAINING_DOCS = [
     {
@@ -280,6 +281,42 @@
           ] },
         { t:'速记卡（建议打印贴桌）', id:'doxcnA8SSQgNw7tBWDzX7JjlWqk' }
       ]
+    },
+    {
+      group: '接待标准 / 流程',
+      icon: '🧭',
+      title: '接待标准',
+      tag: '在线文档',
+      desc: '接待标准与考核：接待流程标准（八步）/ 三条硬指标（首次响应 / 会话中断回复 / 关键信息复述）/ 扣罚标准 / 红线（一次即离岗）。',
+      url: 'https://feishu.doubao.com/docx/S9UOdR9Z4oHJ3ZxRwvscqfNdnTh',
+      toc: [
+        { t:'一、接待流程标准（八步）', id:'doxcnAiQ47vISU8vxjWbcIRSC2d' },
+        { t:'二、三条硬指标（可直接考核）', id:'doxcnUszgIO9Ar9s55au1sO4Nmg' },
+        { t:'三、扣罚标准', id:'doxcnwOX4PfRKUXApkBMUgRHdug' },
+        { t:'四、红线：一次即离岗', id:'doxcntnyMx9rZ1p7LWvzL8jHuJh' }
+      ]
+    },
+    {
+      group: '接待标准 / 流程',
+      icon: '🔀',
+      title: '售前处理流程',
+      tag: '在线表格',
+      desc: '售前 SOP 表格（11 个页签）：双轨制接待流程 / 场景对照 / 缺货接待流程 / 备注SOP（强制）/ 满足不了怎么答 / 补差价活动流程 / 补差价活动备注 / 转接规则与分流号 / 抖音日报与数据自查 / 拼多多日报 / 工作台下载链接。',
+      unit: '个页签',
+      url: 'https://feishu.doubao.com/sheets/IkO4sVjxXhW044tgLdBcFbATnle?sheet=5i6NE0',
+      toc: [
+        { t:'双轨制接待流程', u:'https://feishu.doubao.com/sheets/IkO4sVjxXhW044tgLdBcFbATnle?sheet=0yxxtb' },
+        { t:'场景对照', u:'https://feishu.doubao.com/sheets/IkO4sVjxXhW044tgLdBcFbATnle?sheet=5i0lYM' },
+        { t:'缺货接待流程', u:'https://feishu.doubao.com/sheets/IkO4sVjxXhW044tgLdBcFbATnle?sheet=cIOLHP' },
+        { t:'备注SOP（强制）', u:'https://feishu.doubao.com/sheets/IkO4sVjxXhW044tgLdBcFbATnle?sheet=qlPoaB' },
+        { t:'满足不了怎么答', u:'https://feishu.doubao.com/sheets/IkO4sVjxXhW044tgLdBcFbATnle?sheet=2uDjtR' },
+        { t:'补差价活动流程', u:'https://feishu.doubao.com/sheets/IkO4sVjxXhW044tgLdBcFbATnle?sheet=Kr8Mry' },
+        { t:'补差价活动备注', u:'https://feishu.doubao.com/sheets/IkO4sVjxXhW044tgLdBcFbATnle?sheet=nNq9ut' },
+        { t:'转接规则与分流号', u:'https://feishu.doubao.com/sheets/IkO4sVjxXhW044tgLdBcFbATnle?sheet=5i6NE0' },
+        { t:'抖音日报与数据自查', u:'https://feishu.doubao.com/sheets/IkO4sVjxXhW044tgLdBcFbATnle?sheet=jLHIdQ' },
+        { t:'拼多多日报', u:'https://feishu.doubao.com/sheets/IkO4sVjxXhW044tgLdBcFbATnle?sheet=j9w298' },
+        { t:'工作台下载链接', u:'https://feishu.doubao.com/sheets/IkO4sVjxXhW044tgLdBcFbATnle?sheet=zvfueG' }
+      ]
     }
   ];
 
@@ -322,7 +359,7 @@
         : '';
       const list = toc.length
         ? '<div class="sn-list">' + toc.map(function (c) {
-            return navRow('sn-ch', c.t, hasUrl ? (base + (c.id ? '#' + c.id : '')) : '', false);
+            return navRow('sn-ch', c.t, hasUrl ? (c.u || (base + (c.id ? '#' + c.id : ''))) : '', false);
           }).join('') + '</div>'
         : '';
       return '<div class="sn-sec" data-sec-idx="' + idx + '">' +
@@ -351,7 +388,7 @@
         const hasUrl = !!(d.url && String(d.url).trim());
         const toc = Array.isArray(d.toc) ? d.toc : [];
         const cnt = countToc(toc);
-        const meta = '<div class="dc-foot"><span>' + (toc.length ? (cnt.ch + ' 章' + (cnt.sec ? ' · ' + cnt.sec + ' 节' : '') + ' · 目录在左侧') : '') + '</span>' +
+        const meta = '<div class="dc-foot"><span>' + (toc.length ? (cnt.ch + ' ' + (d.unit || '章') + (cnt.sec ? ' · ' + cnt.sec + ' 节' : '') + ' · 目录在左侧') : '') + '</span>' +
           (hasUrl ? '<span class="dc-go">打开全文 →</span>' : '<span class="dc-pending">链接待配置</span>') + '</div>';
         const inner = '<div class="dc-ico">' + (d.icon || '📄') + '</div>' +
           '<div class="dc-body">' +
