@@ -17148,7 +17148,7 @@ function openLogisticsFreight() {
             <label style="font-size:12px;color:#666;display:block;margin-bottom:4px;">发货地</label>
             <select id="lf-from" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:6px;">
               <option value="">请选择发货省份</option>
-              ${logProvinces.map(p => `<option value="${p.name}">${p.name}</option>`).join('')}
+              ${logProvinces.map(p => `<option value="${p.name}"${p.name === '浙江' ? ' selected' : ''}>${p.name}</option>`).join('')}
             </select>
           </div>
           <div class="log-form-row" style="margin-bottom:10px;">
@@ -17203,6 +17203,15 @@ function openLogisticsFreight() {
 }
 
 let _lfExpress = '中通';
+// 时效统一口径：预计时效后面带「左右」；预计送达日期区间只在末尾带一次「左右」（25-26左右）
+function logDaysApprox(txt) {
+  if (!txt) return '';
+  if (txt.indexOf('左右') >= 0 || txt === '次日达' || txt === '无需空运' || /内$/.test(txt)) return txt;
+  return txt + '左右';
+}
+function logDateRangeApprox(fmt, minDate, maxDate) {
+  return minDate.getTime() === maxDate.getTime() ? fmt(minDate) + '左右' : fmt(minDate) + '-' + fmt(maxDate) + '左右';
+}
 function selLFExpress(btn) {
   document.querySelectorAll('.lf-express-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
@@ -17230,7 +17239,7 @@ function queryLF() {
   const minDate = new Date(now); minDate.setDate(minDate.getDate() + rule.min);
   const maxDate = new Date(now); maxDate.setDate(maxDate.getDate() + rule.max);
   const fmt = d => `${d.getMonth()+1}月${d.getDate()}日`;
-  const daysText = rule.txt || (rule.min === rule.max ? `${rule.min}天` : `${rule.min}-${rule.max}天`);
+  const daysText = logDaysApprox(rule.txt || (rule.min === rule.max ? `${rule.min}天` : `${rule.min}-${rule.max}天`));
   let feeText = '包邮';
   if (_lfExpress.includes('顺丰')) {
     if (_lfExpress === '顺丰陆运') feeText = toData.feeLu ? `补${toData.feeLu}元` : '无需补费';
@@ -17242,7 +17251,7 @@ function queryLF() {
     <div style="font-size:13px;font-weight:700;margin-bottom:8px;">${from} → ${to} · ${_lfExpress}</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;">
       <div style="background:#fff;padding:8px;border-radius:6px;"><span style="color:#888;">预计时效</span><div style="font-weight:700;color:#2563eb;">${daysText}</div></div>
-      <div style="background:#fff;padding:8px;border-radius:6px;"><span style="color:#888;">预计送达</span><div style="font-weight:700;">${rule.min === rule.max ? fmt(minDate)+'左右' : fmt(minDate)+'左右 - '+fmt(maxDate)+'左右'}</div></div>
+      <div style="background:#fff;padding:8px;border-radius:6px;"><span style="color:#888;">预计送达</span><div style="font-weight:700;">${logDateRangeApprox(fmt, minDate, maxDate)}</div></div>
       <div style="background:#fff;padding:8px;border-radius:6px;"><span style="color:#888;">补运费</span><div style="font-weight:700;color:${feeText==='包邮'?'#16a34a':'#d97706'}">${feeText}</div></div>
       <div style="background:#fff;padding:8px;border-radius:6px;"><span style="color:#888;">距离</span><div style="font-weight:700;">${from === '浙江' ? '同省/邻省' : '跨省'}</div></div>
     </div>
@@ -17378,8 +17387,8 @@ function openLogistics() {
     fromSel.innerHTML = '<option value="">请选择发货省份</option>' + opts;
     toSel.innerHTML = '<option value="">请选择目的省份</option>' + opts;
   }
-  // Default to Zhejiang (Hangzhou)
-  if (!fromSel.value) fromSel.value = '浙江';
+  // 发货地固定默认浙江（每次打开都重置，不用客服每次重新选）
+  fromSel.value = '浙江';
   document.getElementById('log-result').classList.remove('show');
   document.getElementById('logistics-modal').classList.add('show');
 }
@@ -17416,7 +17425,7 @@ function queryLogistics() {
   const maxDate = new Date(now); maxDate.setDate(maxDate.getDate() + rule.max);
 
   const fmt = d => `${d.getMonth()+1}月${d.getDate()}日`;
-  const daysText = rule.txt || (rule.min === rule.max ? `${rule.min}天` : `${rule.min}-${rule.max}天`);
+  const daysText = logDaysApprox(rule.txt || (rule.min === rule.max ? `${rule.min}天` : `${rule.min}-${rule.max}天`));
 
   let expressClass = 'zt';
   if (logSelectedExpress === '圆通') expressClass = 'yt';
@@ -17460,7 +17469,7 @@ function queryLogistics() {
   document.getElementById('log-res-express').innerHTML = `${logSelectedExpress}<span class="log-express-tag ${expressClass}">${logSelectedExpress.includes('顺丰') ? '顺丰' : '包邮'}</span>`;
   document.getElementById('log-res-distance').textContent = distText;
   document.getElementById('log-res-days').textContent = daysText;
-  document.getElementById('log-res-date').textContent = rule.min === rule.max ? fmt(minDate)+'左右' : `${fmt(minDate)}左右 - ${fmt(maxDate)}左右`;
+  document.getElementById('log-res-date').textContent = logDateRangeApprox(fmt, minDate, maxDate);
   document.getElementById('log-res-fee').textContent = feeText;
   document.getElementById('log-res-fee').className = 'value fee' + (feeText === '包邮' || feeText === '无需补费' || feeText === '无需空运' ? ' free' : '');
   document.getElementById('log-res-note').innerHTML = '<div style="margin-bottom:8px;padding:8px 10px;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;color:#b91c1c;font-weight:600;line-height:1.6;">⚠️ 以上送达时间为系统预估，具体时效看快递实际运送情况，请以物流信息为准。</div>' + note;
