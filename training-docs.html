@@ -295,7 +295,7 @@
     return { ch: ch, sec: sec };
   }
 
-  // 左侧目录树（每级有子项的可折叠：点小箭头开/合，点文字打开原文对应章节）
+  // 左侧目录：只显示大标题（章），点文字打开原文对应位置；课级箭头可整课折叠
   function navRow(cls, text, url, hasKids) {
     const caret = hasKids
       ? '<button class="sn-caret" type="button" title="折叠 / 展开" aria-label="折叠或展开">▾</button>'
@@ -304,21 +304,6 @@
       ? '<a class="sn-link ' + cls + '" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(text) + '</a>'
       : '<div class="sn-link ' + cls + '">' + esc(text) + '</div>';
     return '<div class="sn-row">' + caret + label + '</div>';
-  }
-  function navNode(c, base, hasUrl) {
-    const url = function (id) { return hasUrl ? (base + (id ? '#' + id : '')) : ''; };
-    const kids = Array.isArray(c.sub) ? c.sub : [];
-    const inner = navRow('sn-ch', c.t, url(c.id), kids.length > 0);
-    if (!kids.length) return '<div class="sn-node">' + inner + '</div>';
-    const kidHtml = kids.map(function (s) {
-      const grands = Array.isArray(s.sub) ? s.sub : [];
-      const row = navRow('sn-sub', s.t, url(s.id), grands.length > 0);
-      if (!grands.length) return '<div class="sn-node">' + row + '</div>';
-      return '<div class="sn-node">' + row + '<div class="sn-kids">' +
-        grands.map(function (g) { return '<div class="sn-node">' + navRow('sn-sub2', g.t, url(g.id), false) + '</div>'; }).join('') +
-      '</div></div>';
-    }).join('');
-    return '<div class="sn-node">' + inner + '<div class="sn-kids">' + kidHtml + '</div></div>';
   }
   function renderNav(docs) {
     const nav = document.getElementById('sidenav');
@@ -336,7 +321,9 @@
         ? '<button class="sn-toggle" type="button" title="折叠 / 展开本条目录" aria-label="折叠或展开">▾</button>'
         : '';
       const list = toc.length
-        ? '<div class="sn-list">' + toc.map(function (c) { return navNode(c, base, hasUrl); }).join('') + '</div>'
+        ? '<div class="sn-list">' + toc.map(function (c) {
+            return navRow('sn-ch', c.t, hasUrl ? (base + (c.id ? '#' + c.id : '')) : '', false);
+          }).join('') + '</div>'
         : '';
       return '<div class="sn-sec" data-sec-idx="' + idx + '">' +
                '<div class="sn-docwrap">' + docEl + toggle + '</div>' + list +
@@ -387,18 +374,13 @@
     renderNav(docs);
     renderMain(docs);
 
-    // 折叠/展开：课级（整条目录） + 章节级（章 / 两级小节）
+    // 折叠/展开：课级（整条目录的大标题）
     const nav = document.getElementById('sidenav');
     nav.addEventListener('click', function (e) {
       const t = e.target;
       if (!t || !t.closest) return;
       const docBtn = t.closest('.sn-toggle');
-      if (docBtn) { const sec = docBtn.closest('.sn-sec'); if (sec) sec.classList.toggle('collapsed'); return; }
-      const caret = t.closest('button.sn-caret');
-      if (caret) {
-        const node = caret.closest('.sn-node');
-        if (node) node.classList.toggle('collapsed');
-      }
+      if (docBtn) { const sec = docBtn.closest('.sn-sec'); if (sec) sec.classList.toggle('collapsed'); }
     });
 
     // 滚动时高亮当前课（右侧卡片进入视野）
