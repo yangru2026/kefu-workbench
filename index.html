@@ -17251,7 +17251,7 @@ function queryLF() {
     <div style="font-size:13px;font-weight:700;margin-bottom:8px;">${from} → ${to} · ${_lfExpress}</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;">
       <div style="background:#fff;padding:8px;border-radius:6px;"><span style="color:#888;">预计时效</span><div style="font-weight:700;color:#2563eb;">${daysText}</div></div>
-      <div style="background:#fff;padding:8px;border-radius:6px;"><span style="color:#888;">预计送达</span><div style="font-weight:700;">${logDateRangeApprox(fmt, minDate, maxDate)}</div></div>
+      <div style="background:#fff;padding:8px;border-radius:6px;"><span style="color:#888;">预计送达</span><div style="font-weight:700;">${logDateRangeApprox(fmt, minDate, maxDate).replace(/左右$/, '<span style="white-space:nowrap">左右</span>')}</div></div>
       <div style="background:#fff;padding:8px;border-radius:6px;"><span style="color:#888;">补运费</span><div style="font-weight:700;color:${feeText==='包邮'?'#16a34a':'#d97706'}">${feeText}</div></div>
       <div style="background:#fff;padding:8px;border-radius:6px;"><span style="color:#888;">距离</span><div style="font-weight:700;">${from === '浙江' ? '同省/邻省' : '跨省'}</div></div>
     </div>
