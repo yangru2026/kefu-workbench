@@ -129,6 +129,15 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
 .ls-std b{display:block;margin-bottom:6px;color:#047857;}
 .ls-redline{margin-top:10px;padding:10px 12px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;font-size:13px;color:#b91c1c;line-height:1.6;}
 .ls-x{float:right;cursor:pointer;color:#9ca3af;font-size:20px;line-height:1;border:0;background:none;}
+/* ★花色记忆防作弊锁定模式 */
+.fl-lock-bar{position:fixed;top:0;left:0;right:0;z-index:6100;background:#b91c1c;color:#fff;
+  padding:7px 16px;font-size:12.5px;font-weight:700;letter-spacing:.2px;box-shadow:0 2px 10px rgba(0,0,0,.18);text-align:center;}
+/* 水印在遮罩内部、弹窗之下：暗背景上可见，又不盖住答题文字 */
+.fl-wm{position:fixed;inset:0;z-index:1;pointer-events:none;user-select:none;overflow:hidden;
+  display:flex;flex-wrap:wrap;align-content:flex-start;gap:70px 90px;padding:40px;transform:rotate(-22deg) scale(1.3);opacity:.28;}
+.fl-wm span{font-size:15px;font-weight:700;color:#fca5a5;white-space:nowrap;}
+.ls-mask.locked{background:rgba(15,23,42,.88);z-index:5500;}
+.ls-mask.locked .ls-modal{position:relative;z-index:2;max-height:82vh;}
 /* ★2026-12-09：答题前的「回答要求」提示卡 */
 .cr-modal{max-width:540px;}
 .cr-modal h3{margin:0 0 8px;font-size:18px;color:#065f46;}
@@ -1208,7 +1217,7 @@ function renderFlavorSection(){
       + '<div class="act-row"><button class="btn '+(ok?'btn-ghost':'btn-primary')+'" data-fl="'+x.def.key+'">'+esc(btn)+'</button></div></div>';
   });
   h += '</div>'
-    + '<div class="actions" style="margin-top:16px"><h3>📌 过关规则</h3><div class="ahint">五个环节各自都要「本环节里的花色全部答对一次」才算过；五个环节都过完，第 4 节才算完成。同一种花答对一次即算过，答错会自动重新抽回来。出题顺序每轮打乱，并且不会让「定轴」或「半年抛」连着出现。每题 3 分钟、超时自动提交、禁止粘贴；答案、耗时、超时和粘贴次数都会留痕。答错会显示正确内容，可以马上再练。</div></div>';
+    + '<div class="actions" style="margin-top:16px"><h3>📌 过关规则</h3><div class="ahint">五个环节各自都要「本环节里的花色全部答对一次」才算过；五个环节都过完，第 4 节才算完成。同一种花答对一次即算过，答错会自动重新抽回来、直到全会才解锁。出题顺序每轮打乱，并且不会让「定轴」或「半年抛」连着出现。每题 3 分钟、超时自动提交、禁止粘贴、禁止离开/切屏/复制/截图；全程显示姓名水印，答错不公布答案、直接重抽，答案、耗时、超时、粘贴及一切异常操作都会留痕。</div></div>';
   $('content').innerHTML=h;
   $('content').querySelectorAll('[data-fl]').forEach(b=>{
     b.onclick=()=>openFlavorModal(b.getAttribute('data-fl'),()=>render());
@@ -1233,6 +1242,78 @@ function numOfFlavorPrice(s){
 function matchFlavorPrice(input,item){
   const v=numOfFlavorPrice(input), d=numOfFlavorPrice(item.deal_price);
   return !isNaN(v) && !isNaN(d) && Math.abs(v-d)<0.009;
+}
+
+/* ★花色记忆防作弊：进入环节即锁定页面（不可关闭/离开/切屏/截图），全屏铺姓名水印，
+   所有异常操作留痕到 learning_records。返回 cleanup() 供退出时解绑。 */
+var __flavorGuard = null;
+function enterFlavorLock(mask){
+  if(__flavorGuard) __flavorGuard();
+  const stamp = () => {
+    const d=new Date(), p=n=>String(n).padStart(2,'0');
+    return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
+  };
+  const who = (uname && uname!=='新人') ? uname : ('新人_'+(uid||'').slice(0,6));
+  const wmText = who+' · '+stamp()+' · 尤赫内部培训·禁止外传';
+  // 全屏姓名水印
+  const wm=document.createElement('div'); wm.className='fl-wm';
+  let cells='';
+  for(let i=0;i<60;i++) cells+='<span>'+esc(wmText)+'</span>';
+  wm.innerHTML=cells;
+  mask.appendChild(wm);
+  // 顶部锁定提示条
+  const bar=document.createElement('div'); bar.className='fl-lock-bar';
+  bar.textContent='🔒 花色记忆考核中 · 全程锁定，禁止离开/切屏/复制/截图，姓名水印与操作已留痕，答错会一直重抽直到全会';
+  document.body.appendChild(bar);
+  mask.classList.add('locked');
+  let sus=0, leftCount=0;
+  const mark = (action, detail) => {
+    sus++;
+    try{ writeRecord('flavor_guard', curSec, { action, detail, at:stamp(), who, sus }, false, 0); }catch(e){}
+  };
+  const blockKey = e => {
+    const k=e.key||'', ctrl=e.ctrlKey||e.metaKey;
+    // 禁 PrintScreen / 截屏快捷键 / 保存 / 打印 / 看源码 / 开发者工具 / 切屏
+    if(k==='PrintScreen' || (ctrl && e.shiftKey && ['S','s','P','p'].includes(k)) ||
+       (ctrl && ['P','p','S','s','U','u','I','i','C','c','X','x','A','a'].includes(k)) ||
+       k==='F12' || k==='Escape' || (e.altKey && k==='Tab')){
+      e.preventDefault(); e.stopPropagation();
+      if(k==='PrintScreen'||(ctrl&&e.shiftKey)) mark('screenshot_attempt', k);
+      else if(k==='Escape') mark('escape_attempt','');
+      else mark('shortcut_blocked', (ctrl?'Ctrl+':'')+k);
+    }
+  };
+  const blockMenu = e => { e.preventDefault(); mark('contextmenu_blocked',''); };
+  const blockCopy = e => { e.preventDefault(); mark('copy_blocked', e.type); };
+  const onVis = () => {
+    if(document.visibilityState!=='visible'){
+      leftCount++; mark('page_hidden', '第'+leftCount+'次离开页面');
+      try{ toast('⚠️ 检测到离开页面，已记录，请专心作答'); }catch(e){}
+    }
+  };
+  const onBeforeUnload = e => { mark('leave_attempt',''); e.preventDefault(); e.returnValue=''; return ''; };
+  document.addEventListener('keydown', blockKey, true);
+  document.addEventListener('contextmenu', blockMenu, true);
+  document.addEventListener('copy', blockCopy, true);
+  document.addEventListener('cut', blockCopy, true);
+  document.addEventListener('selectstart', blockCopy, true);
+  document.addEventListener('visibilitychange', onVis, true);
+  document.addEventListener('beforeunload', onBeforeUnload, true);
+  const cleanup = () => {
+    document.removeEventListener('keydown', blockKey, true);
+    document.removeEventListener('contextmenu', blockMenu, true);
+    document.removeEventListener('copy', blockCopy, true);
+    document.removeEventListener('cut', blockCopy, true);
+    document.removeEventListener('selectstart', blockCopy, true);
+    document.removeEventListener('visibilitychange', onVis, true);
+    document.removeEventListener('beforeunload', onBeforeUnload, true);
+    if(wm.parentNode) wm.parentNode.removeChild(wm);
+    if(bar.parentNode) bar.parentNode.removeChild(bar);
+    mask.classList.remove('locked');
+    if(__flavorGuard===cleanup) __flavorGuard=null;
+  };
+  __flavorGuard=cleanup;
+  return cleanup;
 }
 
 function openFlavorModal(stage,onDone){
@@ -1268,13 +1349,14 @@ function openFlavorModal(stage,onDone){
           + '<b style="color:#059669;margin-right:8px">'+(i+1)+'</b>'+esc(c.t)+'</button>').join('')
       + '</div>';
   }
-  mask.innerHTML='<div class="ls-modal" style="max-width:620px"><button class="ls-x" data-x>×</button>'
-    + '<h3>'+def.icon+' '+esc(def.label)+'　<span id="flavorTimer" style="float:right;margin-right:30px;font-size:15px;color:#059669;font-variant-numeric:tabular-nums">⏱ 180s</span></h3>'
-    + '<div class="ls-tip">'+esc(def.intro)+' <b>'+(isText?'不能粘贴，':'')+'限时 3 分钟</b>。</div>'
+  mask.innerHTML='<div class="ls-modal" style="max-width:620px">'
+    + '<h3>'+def.icon+' '+esc(def.label)+'　<span id="flavorTimer" style="float:right;margin-right:6px;font-size:15px;color:#059669;font-variant-numeric:tabular-nums">⏱ 180s</span></h3>'
+    + '<div class="ls-tip">'+esc(def.intro)+' <b>'+(isText?'不能粘贴，':'')+'限时 3 分钟</b>；全程锁定，答错会一直重抽直到全会，<b>不显示正确答案</b>。</div>'
     + bodyHtml
     + (isText?'<div style="margin-top:14px;text-align:right"><button class="btn btn-primary" id="flavorSend">提交答案</button></div>':'')
     + '<div id="flavorFb"></div></div>';
   document.body.appendChild(mask);
+  const unlock = enterFlavorLock(mask);
 
   const t0=Date.now();
   let left=180, timer=null, done=false, pasteTries=0;
@@ -1324,12 +1406,14 @@ function openFlavorModal(stage,onDone){
     const doneNow=pr.done+(pass&&!had?1:0);
     const progTip='<div class="answer">「'+esc(def.label)+'」已过 '+Math.min(doneNow,pr.need)+' / '+pr.need+' 个'
       + (doneNow>=pr.need?'　🎉 这个环节过关了！':'')+'</div>';
+    /* ★防作弊：答错绝不显示正确答案（防止截图外传下次照抄），只提示自行回忆、自动重抽 */
     mask.querySelector('#flavorFb').innerHTML='<div class="flavor-fb '+(pass?'right':'wrong')+'">'
-      + (pass?'✅ 判定：正确':'❌ 判定：不正确')+'　用时 '+elapsed+'s'
+      + (pass?'✅ 判定：正确':'❌ 判定：不正确，请回去再看花色表记牢，下一题马上重抽')+'　用时 '+elapsed+'s'
       + (timeout?' ⏰ 已超时自动提交':'')
       + (pasteTries?'　⚠️ 尝试粘贴 '+pasteTries+' 次':'')
       + (dailyHit?'<br>你报的是日常价，本题考核的是<b>到手价</b>。':'')
-      + '<div class="answer">正确内容：'+esc(expected)+'</div>'+progTip+'</div>';
+      + (pass?'':'<div class="answer">本题不公布答案，答错会一直抽回来，直到答对为止。</div>')
+      + progTip+'</div>';
     const saved = await writeRecord(stage,curSec,{
       stage, item_id:d.id, item_name:d.name, answer, expected, cat:def.cat(d),
       daily_price:d.daily_price, elapsed, timeout, paste:pasteTries
@@ -1350,26 +1434,29 @@ function openFlavorModal(stage,onDone){
       tip.style.cssText='padding:12px 14px;border-radius:10px;background:#d1fae5;color:#065f46;font-weight:800;text-align:center;font-size:13.5px';
       tip.textContent='🎉 五个环节全部过关，第 4 节完成，结业考核已解锁';
       box.appendChild(tip);
+      const fin=document.createElement('button');
+      fin.className='btn btn-primary';
+      fin.textContent='✅ 完成并解除锁定，返回学习页';
+      fin.onclick=()=>{ stopTimer(); unlock(); mask.remove(); if(onDone) onDone(); };
+      box.appendChild(fin);
     } else if(nextDef && doneNow>=pr.need){
       const nb=document.createElement('button');
       nb.className='btn btn-primary';
       nb.textContent='继续 → '+nextDef.icon+' '+nextDef.label;
       nb.onclick=()=>{ mask.remove(); openFlavorModal(nextDef.key,onDone); };
       box.appendChild(nb);
+    } else {
+      const again=document.createElement('button');
+      again.className='btn btn-primary';
+      again.textContent='再答一题（答错会一直重抽）';
+      again.onclick=()=>{ mask.remove(); openFlavorModal(stage,onDone); };
+      box.appendChild(again);
     }
-    const again=document.createElement('button');
-    again.className='btn btn-ghost';
-    again.textContent = (nextDef && doneNow>=pr.need) ? '再练一遍「'+def.label+'」' : '再练一题';
-    again.style.fontSize='13px';
-    again.onclick=()=>{ mask.remove(); openFlavorModal(stage,onDone); };
-    box.appendChild(again);
     mask.querySelector('#flavorFb').appendChild(box);
   }
   const sendBtn=mask.querySelector('#flavorSend');
   if(sendBtn) sendBtn.onclick=doSubmit;
-  const close=()=>{ stopTimer(); mask.remove(); };
-  mask.querySelector('[data-x]').onclick=close;
-  mask.onclick=e=>{ if(e.target===mask) close(); };
+  /* ★锁定模式：无关闭按钮、点遮罩不关、Esc 被拦，只能答到全会后点「完成并解除锁定」 */
 }
 
 /* 学后总结弹窗 */
