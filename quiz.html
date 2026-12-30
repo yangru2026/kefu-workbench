@@ -149,14 +149,12 @@ let submitted = false;
 // 人工评分卷：该卷简答题交卷后由主管在「考核成绩」页打分，客服不自评
 const MANUAL_GRADE = () => ['exam-一', 'exam-二', 'exam-三', 'exam-四', 'exam-五'].indexOf(QUIZ.meta.key) >= 0;
 
-/* ============ 顺序解锁：上一份没交卷，后面试卷看不了 ============ */
-let doneKeys = new Set();   // 该考生已交卷的 quiz_key
-let unlockMax = 0;          // 已解锁到的最大试卷下标（0 = 只解锁第一份）
-let isExamAdmin = false;    // 管理员不锁卷（页面加载时自动检测）
+/* ============ 全员自由选卷：所有可见试卷都可直接切换，无需按顺序交卷解锁 ============ */
+let doneKeys = new Set();   // 该考生已交卷的 quiz_key（保留查询，供进度与后续扩展使用）
+let unlockMax = PAPERS.length - 1;   // 可切换到的最大试卷下标（自由选卷下恒为全部可见试卷）
+let isExamAdmin = false;    // 管理员身份标识（自由选卷后仅用于按组开放判断）
 function calcUnlock() {
-  unlockMax = 0;
-  while (unlockMax < PAPERS.length - 1 && doneKeys.has(PAPERS[unlockMax].meta.key)) unlockMax++;
-  if (isExamAdmin) unlockMax = PAPERS.length - 1;   // 管理员可看全部试卷
+  unlockMax = PAPERS.length - 1;   // 全员自由选卷：所有可见试卷均可直接切换
 }
 // 填了姓名就去查她考过哪几份卷，算出解锁进度
 async function refreshUnlock() {
@@ -224,13 +222,21 @@ function renderMeta(){
   $('tMeta').textContent = '共 ' + QUIZ.meta.counts + ' 题 · 满分 ' + QUIZ.meta.total + ' 分 · ' + QUIZ.meta.timeLimit;
   $('introText').textContent = (QUIZ.meta.subtitle || '') + '。' + (QUIZ.meta.dataNote || '');
 }
+/* 当前卷是否「还没交卷且已填了答案」——只有这种情况切卷才会清掉作答，才需要提醒 */
+function hasUnsubmittedAnswers(){
+  if (submitted) return false;
+  if (document.querySelector('#paper input[name^="q"]:checked')) return true;
+  if ([...document.querySelectorAll('#paper select[data-no]')].some(s => s.value)) return true;
+  if ([...document.querySelectorAll('#paper textarea.ta[data-no]')].some(t => (t.value || '').trim())) return true;
+  return false;
+}
 function switchPaper(i){
   if (i === curPaper) return;
   if (i > unlockMax) {
     alert('🔒 这份试卷还没解锁：先把「' + PAPERS[i - 1].meta.title + '」做完并交卷，交卷成功就自动解锁下一份。');
     return;
   }
-  if (window.__qRes && window.__qRes.length && !confirm('切换试卷会清空当前作答，确定吗？')) return;
+  if (hasUnsubmittedAnswers() && !confirm('当前试卷还没交卷，切换会清空已填答案，确定吗？')) return;
   curPaper = i;
   submitted = false;
   window.__qRes = [];
@@ -520,7 +526,7 @@ $('btnSubmit').addEventListener('click', async () => {
   await reportResult(name);
 });
 $('btnReset').addEventListener('click', () => location.reload());
-renderTabs(); renderMeta(); buildPaper();
+calcUnlock(); renderTabs(); renderMeta(); buildPaper();
 
 /* 管理员不锁卷 + 试卷按组开放：登录态存 localStorage，读 profiles 的 role/group_name。
    开放配置存 exam_paper_access 表（主管在「考核成绩」页改，不用发版）：
@@ -551,7 +557,7 @@ function applyPaperAccess(rows) {
     PAPERS.length = 0;
     for (let i = 0; i < vis.length; i++) PAPERS.push(vis[i]);
     if (curPaper >= PAPERS.length) curPaper = 0;
-    renderTabs(); renderMeta(); buildPaper();
+    calcUnlock(); renderTabs(); renderMeta(); buildPaper();
     console.log('试卷已按分组过滤，当前可见 ' + PAPERS.length + ' 张');
   }
 }
